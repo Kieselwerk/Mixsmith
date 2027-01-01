@@ -55,8 +55,21 @@ with open(bad, "wb") as f: f.write(b"kein Ton")
 ma.cur_stamp = None; run(ma); check("Kein Titel gelungen: Anzeige sagt das", ma.out.status.text().startswith("Nicht gelungen") and ma.out.prog.value() == 0, ma.out.status.text())
 # --- Folders
 BOX.clear(); e = os.path.join(D, "leer"); os.makedirs(e); G.folder_audio(win, e); check("Leerer Ordner: Meldung", any("keine Audiodateien" in b for b in BOX), str(BOX))
+# --- AI part: offered where it is needed, downloaded beside the window (the download itself: test_ai.py)
+have = mc.separation_available; on = [False]; mc.separation_available = lambda: on[0]; mc.ai_built_in = lambda: on[0]; G.ai_setup.plan = lambda: dict(flavor="win-cpu", text="Testrechner", download=3*10**8, disk=10**9); steps = []
+def fake(log=None, progress=None, cancel=None, flavor=None):
+    steps.append(1); log("Lade 10 MB von 300 MB"); progress(0.1)
+    while not cancel.is_set() and len(steps) < 2: time.sleep(0.01)
+    if cancel.is_set(): raise mc.Cancelled()
+    if len(steps) == 2: raise RuntimeError("Kein Netz")
+    on[0] = True
+G.ai_setup.install = fake; st.add_files(T); BOX.clear(); st.start(); spin(); d = win.ai_dialog(); check("Stems ohne KI: fragt und lädt", len(BOX) == 1 and "Jetzt laden" in BOX[0] and d.busy and d.isVisible() and not d.isModal() and not st.out.running and "geladen" in win.gpu_chip.text(), str(BOX))
+BOX.clear(); st.start(); spin(); check("Zweiter Klick startet nichts doppelt", not BOX and len(steps) == 1); d.reject(); wait(lambda: not d.busy, 5); check("Laden abbrechen", "Abgebrochen" in d.state.text() and d.b_go.isEnabled(), d.state.text())
+ERR0 = len(ERR); old = traceback.print_exc; traceback.print_exc = lambda *a, **k: None; d.start(); wait(lambda: not d.busy, 5); traceback.print_exc = old; check("Fehler beim Laden wird gezeigt", d.state.text() == "Kein Netz" and d.b_go.isVisible())
+d.start(); wait(lambda: not d.busy, 5); check("Fertig geladen: Seiten wissen es", "Fertig" in d.state.text() and "nicht installiert" not in win.gpu_chip.text() and "nicht installiert" not in st.dev.text()); d.reject(); check("Fenster schließt", not d.isVisible())
+on[0] = False; dlg = G.LearnMixDialog(mix); check("Mix-Profil anlernen ist ohne KI wählbar", dlg.go.isEnabled()); dlg.deleteLater(); st.clear() if hasattr(st, "clear") else None; mc.separation_available = have
 # --- Stems
-real = mc.extract_stems; ev = threading.Event(); mc.separation_problem = lambda: None; mc.sep_plan = lambda *a, **k: dict(model="htdemucs_6s", device="gpu", message="Test")
+real = mc.extract_stems; ev = threading.Event(); mc.separation_problem = lambda: None; mc.separation_available = lambda: True; mc.sep_plan = lambda *a, **k: dict(model="htdemucs_6s", device="gpu", message="Test")
 def slow(src, dst, cancel=None, **k):
     while not cancel.is_set(): time.sleep(0.01)
     raise mc.Cancelled()

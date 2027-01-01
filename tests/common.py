@@ -2,7 +2,7 @@
 import os, sys, json, tempfile, time
 HERE = os.path.dirname(os.path.abspath(__file__)); SRC = os.path.abspath(sys.argv[1]) if len(sys.argv) > 1 else os.path.dirname(HERE)
 USER = tempfile.mkdtemp(prefix="mixsmith-test-"); D = os.path.join(USER, "daten"); os.makedirs(D)
-os.environ.update(APPDATA=USER, XDG_CONFIG_HOME=USER, XDG_DATA_HOME=USER, QT_QPA_PLATFORM="offscreen", MT_NO_SPLASH="1")
+os.environ.update(APPDATA=USER, MIXSMITH_AI_DIR=os.path.join(USER, "ki"), XDG_CONFIG_HOME=USER, XDG_DATA_HOME=USER, QT_QPA_PLATFORM="offscreen", MT_NO_SPLASH="1")
 if sys.platform == "win32": os.environ.setdefault("QT_QPA_FONTDIR", "C:/Windows/Fonts")
 else: os.environ["HOME"] = USER                      # macOS keeps the settings below the home folder
 sys.path.insert(0, SRC)

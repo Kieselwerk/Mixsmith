@@ -29,7 +29,7 @@ except Exception:
     def njit(f): return f
 
 APP_NAME = "Mixsmith"
-APP_VERSION = "1.2.0"
+APP_VERSION = "1.2.1"
 FROZEN = getattr(sys, "frozen", False)
 HERE = os.path.dirname(os.path.abspath(sys.executable if FROZEN else __file__))
 RES = getattr(sys, "_MEIPASS", HERE)                      # bundled resources (PyInstaller onefile) or program folder
@@ -44,6 +44,12 @@ INSTR_DIR = os.path.join(USER_DIR, "instrument_profiles")
 CACHE_DIR = os.path.join(USER_DIR, "cache")
 BUILTIN = {"Laut und hell", "Streaming-Standard"}   # protected, cannot be deleted
 RENAMED = {"DistroKid-Referenz": "Laut und hell"}      # old built-in names (1.0.0) still found in settings and mix profiles
+def _ai_dir():
+    """Folder of the AI part that ai_setup.py downloads. Windows: not in the roaming profile, because it is several GB."""
+    if os.environ.get("MIXSMITH_AI_DIR"): return os.environ["MIXSMITH_AI_DIR"]
+    base = os.environ.get("LOCALAPPDATA") if sys.platform == "win32" else None
+    return os.path.join(base, APP_NAME, "ki") if base else os.path.join(USER_DIR, "ki")
+AI_DIR = _ai_dir()
 MODEL_SR = 44100              # sample rate of all separation models
 AUDIO_EXT = (".wav", ".flac", ".aif", ".aiff", ".ogg", ".mp3")
 FL = np.logspace(np.log10(30), np.log10(18000), 200)    # log-frequency grid of all profiles
@@ -832,22 +838,37 @@ SEP_MODELS = {   # vram tiers: (fp16, segment_size or 0 = model default, approx.
 }
 MIX_MODELS = ("bs_roformer_sw", "htdemucs_6s")        # 6-stem models usable for mixing
 
-def separation_available():
+_AI_INFO = {}
+def ai_info(refresh=False):
+    """The downloaded AI part: dict(flavor, torch, gpu, …), empty when there is none."""
+    if refresh or "d" not in _AI_INFO:
+        try:
+            with open(os.path.join(AI_DIR, "ready.json"), encoding="utf-8") as fh: d = json.load(fh)
+            py = os.path.join(AI_DIR, "python", *(("python.exe",) if sys.platform == "win32" else ("bin", "python3")))
+            _AI_INFO["d"] = dict(d, python=py) if os.path.exists(py) else {}
+        except Exception: _AI_INFO["d"] = {}
+    return _AI_INFO["d"]
+
+def ai_built_in():
+    """Are PyTorch and audio-separator part of this program (full version) or of this Python?"""
     try:
         import importlib.util
         return importlib.util.find_spec("audio_separator") is not None and importlib.util.find_spec("torch") is not None
     except Exception:
         return False
 
+def separation_available():
+    return bool(ai_info()) or ai_built_in()
+
 def ffmpeg_dir():
     """Folder of the ffmpeg that the separation needs: '' = found on the search path, None = missing."""
-    for d in (os.path.join(HERE, "bin"), os.path.join(RES, "bin")):        # bundled with the full version
+    for d in (os.path.join(HERE, "bin"), os.path.join(RES, "bin"), os.path.join(AI_DIR, "bin")):        # bundled with the full version, or downloaded with the AI part
         if any(os.path.exists(os.path.join(d, f)) for f in ("ffmpeg.exe", "ffmpeg")): return d
     return "" if shutil.which("ffmpeg") else None
 
 def separation_problem():
     """Why the separation cannot run (text for the user), or None."""
-    if not separation_available(): return "Die KI-Trennung ist in dieser Version nicht installiert. Wie man sie nachrüstet, steht in der Anleitung (README) unter „KI-Trennung“."
+    if not separation_available(): return "Die KI-Trennung ist noch nicht installiert. Mixsmith lädt sie auf Wunsch: unter Einstellungen „KI-Trennung laden“ wählen (Kommandozeile: --install-ai)."
     if ffmpeg_dir() is None:
         how = "in PowerShell:  winget install Gyan.FFmpeg" if sys.platform == "win32" else ("im Terminal:  brew install ffmpeg" if sys.platform == "darwin" else "z. B.  sudo apt install ffmpeg")
         return "Für die KI-Trennung fehlt das Programm ffmpeg. Installieren Sie es (%s) und starten Sie %s danach neu." % (how, APP_NAME)
@@ -895,7 +916,7 @@ def gpu_info(refresh=False):
 def sep_plan(model="auto", refresh=True):
     """Chooses model and device for the current free graphics memory. Returns dict(model, device, message)."""
     g = gpu_info(refresh=refresh)
-    if FORCE_CPU: g = dict(g, ok=False)
+    if FORCE_CPU or (not ai_built_in() and ai_info().get("flavor", "").endswith("-cpu")): g = dict(g, ok=False)          # the version for the processor cannot use the card
     elif VRAM_LIMIT_GB: g["free_gb"] = min(g["free_gb"], float(VRAM_LIMIT_GB))
     if model == "auto":
         if g["ok"] and g["free_gb"] >= SEP_MODELS["bs_roformer_sw"]["tiers"][-1][2]: model = "bs_roformer_sw"
@@ -1031,8 +1052,21 @@ def kill_workers():
 import atexit; atexit.register(kill_workers)
 
 def _worker_cmd():
+    if not ai_built_in() and ai_info():          # downloaded AI part: its own Python runs a copy of this file (a folder without the packages of the program)
+        return [ai_info()["python"], "-I", res_path(os.path.join("ai_worker", "audio_core.py")) or os.path.join(HERE, "audio_core.py")]
     if FROZEN: return [sys.executable]
     return [sys.executable, os.path.join(HERE, "mixsmith.py")]
+
+def worker_env():
+    """Environment for the Python of the AI part: without the library folders of the packed program, whose files would not fit."""
+    env = dict(os.environ)
+    if not FROZEN: return env
+    for k in ("LD_LIBRARY_PATH", "DYLD_LIBRARY_PATH", "DYLD_FRAMEWORK_PATH"):
+        old = env.pop(k+"_ORIG", None)
+        if old: env[k] = old
+        else: env.pop(k, None)
+    res = os.path.normcase(os.path.abspath(RES)); env["PATH"] = os.pathsep.join(p for p in env.get("PATH", "").split(os.pathsep) if p and not os.path.normcase(os.path.abspath(p)).startswith(res))
+    return {k: v for k, v in env.items() if not k.startswith(("_PYI", "_MEI"))}
 
 def separate(path, model="auto", log=print, progress=None, cancel=None, sr=None, device=None, fallback=None):
     """Runs the separation worker. Returns (dict stem -> wav path in a temporary folder, temp folder, used model).
@@ -1053,9 +1087,9 @@ def separate(path, model="auto", log=print, progress=None, cancel=None, sr=None,
         jf = os.path.join(work, "_job.json"); rf = os.path.join(work, "_result.json")
         with open(jf, "w", encoding="utf-8") as fh: json.dump(job, fh)
         if os.path.exists(rf): os.remove(rf)
-        env = dict(os.environ)
+        cmd = _worker_cmd(); env = worker_env() if ai_info() and cmd[0] == ai_info()["python"] else dict(os.environ)
         if cpu: env["CUDA_VISIBLE_DEVICES"] = "-1"          # "" would be dropped on Windows and the GPU used anyway
-        proc = subprocess.Popen(_worker_cmd()+["--sep-worker", jf], stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, env=env,
+        proc = subprocess.Popen(cmd+["--sep-worker", jf], stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, env=env,
                                 creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
         _WORKERS.add(proc)
         tail = [b""]
@@ -2006,3 +2040,6 @@ def run_track_batch(files, prof, out_dir, log=print, progress=None, cancel=None,
                            [[r["name"], num(r["before"]["lufs"]), num(r["after"]["lufs"]), num(r["before"]["crest"]), num(r["after"]["crest"]), num(prof["crest"]), num(r["before"]["transient"]), num(r["after"]["transient"]),
                              num(r["eq_min"]), num(r["eq_max"]), num(r["ratio"]), num(r["gr"]), r.get("effects", "")] for r in rows], log, taken)
     return rows
+
+if __name__ == "__main__" and len(sys.argv) == 3 and sys.argv[1] == "--sep-worker":          # started with the Python of the downloaded AI part
+    _sep_worker(sys.argv[2])

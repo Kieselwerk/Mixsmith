@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Mixsmith – Installation für Linux (Benutzerinstallation, kein root nötig)
 #   ./install.sh          Mixing, Mastering + Spur-Angleich
-#   ./install.sh --ki     zusätzlich KI-Stem-Trennung (PyTorch, ca. 3 GB)
+#   ./install.sh --ki     lädt auch gleich die KI-Stem-Trennung (geht später auch im Programm)
 set -euo pipefail
 SRC="$(cd "$(dirname "$0")" && pwd)"
 VER="$(sed -n 's/^APP_VERSION = "\(.*\)"/\1/p' "$SRC/audio_core.py" | tr -d '\r')"
@@ -20,11 +20,11 @@ done
 say()  { printf '\033[1;36m==>\033[0m %s\n' "$*"; }
 warn() { printf '\033[1;33m!! \033[0m %s\n' "$*"; }
 hint_packages() {
-  if command -v apt-get >/dev/null; then echo "   sudo apt install python3 python3-venv python3-pip libportaudio2 libxcb-cursor0 ffmpeg"
-  elif command -v dnf >/dev/null; then echo "   sudo dnf install python3 python3-pip portaudio xcb-util-cursor ffmpeg"
-  elif command -v pacman >/dev/null; then echo "   sudo pacman -S python python-pip portaudio xcb-util-cursor ffmpeg"
-  elif command -v zypper >/dev/null; then echo "   sudo zypper install python3 python3-pip portaudio libxcb-cursor0 ffmpeg"
-  else echo "   Python ≥ 3.10 mit venv, PortAudio, xcb-cursor und ffmpeg über die Paketverwaltung installieren"; fi
+  if command -v apt-get >/dev/null; then echo "   sudo apt install python3 python3-venv python3-pip libportaudio2 libxcb-cursor0"
+  elif command -v dnf >/dev/null; then echo "   sudo dnf install python3 python3-pip portaudio xcb-util-cursor"
+  elif command -v pacman >/dev/null; then echo "   sudo pacman -S python python-pip portaudio xcb-util-cursor"
+  elif command -v zypper >/dev/null; then echo "   sudo zypper install python3 python3-pip portaudio libxcb-cursor0"
+  else echo "   Python ≥ 3.10 mit venv, PortAudio und xcb-cursor über die Paketverwaltung installieren"; fi
 }
 
 say "Mixsmith $VER wird nach $DEST installiert"
@@ -34,7 +34,7 @@ python3 -c 'import venv, ensurepip' 2>/dev/null || { warn "Das Python-Modul venv
 python3 -c 'import ctypes.util, sys; sys.exit(0 if ctypes.util.find_library("portaudio") else 1)' || { warn "PortAudio fehlt – ohne sie gibt es keine Vorschau-Wiedergabe. Empfohlen:"; hint_packages; }
 
 mkdir -p "$DEST" "$BIN" "$APPS" "$ICONS"
-cp -r "$SRC"/audio_core.py "$SRC"/mix_core.py "$SRC"/mixsmith_gui.py "$SRC"/mixsmith.py "$SRC"/requirements.txt "$SRC"/README.md "$SRC"/LICENSE "$SRC"/LIZENZEN.md "$SRC"/logo.png "$SRC"/logo.ico "$SRC"/profiles "$DEST"/
+cp -r "$SRC"/ai_setup.py "$SRC"/ai_packages.json "$SRC"/audio_core.py "$SRC"/mix_core.py "$SRC"/mixsmith_gui.py "$SRC"/mixsmith.py "$SRC"/requirements.txt "$SRC"/README.md "$SRC"/LICENSE "$SRC"/LIZENZEN.md "$SRC"/logo.png "$SRC"/logo.ico "$SRC"/profiles "$DEST"/
 [ -d "$SRC/tutorial" ] && cp -r "$SRC/tutorial" "$DEST"/
 
 say "Python-Umgebung anlegen"
@@ -69,30 +69,20 @@ cat > "$DEST/uninstall.sh" <<EOF
 DESK=\$(xdg-user-dir DESKTOP 2>/dev/null) || DESK=""
 [ -n "\$DESK" ] || DESK="\$HOME/Desktop"
 rm -f "$BIN/mixsmith" "$APPS/mixsmith.desktop" "$ICONS/mixsmith.png" "\$DESK/mixsmith.desktop" "\$HOME/Desktop/mixsmith.desktop"
-rm -rf "$DEST"
+rm -rf "$DEST" "${XDG_DATA_HOME:-$HOME/.local/share}/Mixsmith/ki"
 echo "Mixsmith entfernt."
 EOF
 chmod +x "$DEST/uninstall.sh"
 
 # The AI part comes last: the program is complete without it, and its download is the part that can fail.
-install_ki() {
-  if command -v nvidia-smi >/dev/null && nvidia-smi >/dev/null 2>&1; then
-    say "KI-Trennung mit NVIDIA-Unterstützung installieren (einige GB)"
-    "$DEST/venv/bin/python" -m pip install "audio-separator[gpu]"
-  else
-    say "KI-Trennung für die CPU installieren"
-    "$DEST/venv/bin/python" -m pip install torch torchaudio --index-url https://download.pytorch.org/whl/cpu &&
-    "$DEST/venv/bin/python" -m pip install "audio-separator[cpu]"
-  fi
-}
-KI_TEXT="KI-Stem-Trennung später nachrüsten:  ./install.sh --ki"
+KI_TEXT="Die KI-Trennung lädt Mixsmith auf Wunsch selbst nach, auch mit:  ./install.sh --ki"
 if [ "$KI" = 1 ]; then
-  if install_ki; then
+  say "KI-Trennung laden (ohne NVIDIA-Karte rund 0,4 GB, mit rund 4 GB)"
+  if "$DEST/venv/bin/python" "$DEST/mixsmith.py" --install-ai; then
     KI_TEXT=""
-    command -v ffmpeg >/dev/null || { warn "ffmpeg fehlt – die KI-Trennung braucht es:"; hint_packages; }
   else
     warn "Die KI-Trennung konnte nicht installiert werden (Meldung siehe oben). Mixsmith läuft auch ohne sie."
-    KI_TEXT="Später noch einmal versuchen:  ./install.sh --ki"
+    KI_TEXT="Später noch einmal versuchen: im Programm unter Einstellungen oder mit  ./install.sh --ki"
   fi
 fi
 

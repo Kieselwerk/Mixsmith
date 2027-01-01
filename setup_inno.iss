@@ -6,7 +6,7 @@
 
 #define AppName "Mixsmith"
 #ifndef AppVersion
-  #define AppVersion "1.2.0"
+  #define AppVersion "1.2.1"
 #endif
 #define AppPublisher "Kieselwerk"
 #define AppExe "Mixsmith.exe"

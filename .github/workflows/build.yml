@@ -1,4 +1,4 @@
-# Installers (without AI separation) in Kieselwerk style for Windows, Linux and macOS (Intel + Apple Silicon).
+# Installers in Kieselwerk style (the program downloads the AI separation on request) for Windows, Linux and macOS (Intel + Apple Silicon).
 # Push a tag like v1.0.1 (or start the workflow by hand); the files appear as build artifacts and, for tags, as release files.
 #   Windows: Mixsmith-<ver>-Windows-Setup.exe   (Inno Setup, wizard pictures in packaging/windows)
 #   macOS:   Mixsmith-<ver>-macOS-<arch>.dmg    (drag-to-Applications window, background in packaging/macos)
@@ -55,6 +55,7 @@ jobs:
           if [ "$RUNNER_OS" = "macOS" ]; then EXTRA="--osx-bundle-identifier de.kieselwerk.mixsmith"; fi
           pyinstaller --noconfirm --windowed --onedir --name Mixsmith --icon "$ICON" --distpath dist_setup $EXTRA \
             --add-data "logo.png${SEP}." --add-data "logo.ico${SEP}." --add-data "README.md${SEP}." --add-data "LICENSE${SEP}." --add-data "LIZENZEN.md${SEP}." \
+            --add-data "ai_packages.json${SEP}." --add-data "audio_core.py${SEP}ai_worker" \
             --add-data "profiles${SEP}profiles" --add-data "tutorial/Mixsmith-Tutorial.mp4${SEP}tutorial" --add-data "tutorial/Mixsmith-Tutorial.json${SEP}tutorial" \
             --collect-all soundfile --collect-all sounddevice --collect-all pedalboard --hidden-import pyloudnorm --hidden-import mix_core \
             --exclude-module torch --exclude-module audio_separator --exclude-module tkinter mixsmith.py
@@ -66,6 +67,8 @@ jobs:
           if (-not (Test-Path $iscc)) { choco install innosetup -y --no-progress; $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" }
           & $iscc "/DAppVersion=$env:VER" packaging\windows\setup_windows.iss
           Move-Item "installer\Mixsmith-$env:VER-Windows-Setup.exe" .
+          # what users get: install the setup quietly and test that copy
+          Start-Process -Wait -FilePath ".\Mixsmith-$env:VER-Windows-Setup.exe" -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART','/CURRENTUSER',"/DIR=$env:RUNNER_TEMP\Mixsmith"
       - name: AppImage (Linux)
         if: runner.os == 'Linux'
         run: |
@@ -96,6 +99,15 @@ jobs:
           create-dmg --volname "Mixsmith" --background dmg_background.tiff --window-pos 200 120 --window-size 660 400 \
             --icon-size 96 --text-size 13 --icon "Mixsmith.app" 165 205 --hide-extension "Mixsmith.app" --app-drop-link 495 205 \
             --no-internet-enable "Mixsmith-$VER-${{ matrix.name }}.dmg" dist_setup/Mixsmith.app
+      - name: AI part (download and separation with the finished package)
+        shell: bash
+        run: |
+          case "$RUNNER_OS" in
+            Windows) EXE="$(cygpath -u "$RUNNER_TEMP")/Mixsmith/Mixsmith.exe" ;;
+            Linux) EXE="./Mixsmith-$VER-Linux-x86_64.AppImage"; chmod +x "$EXE" ;;
+            macOS) EXE=dist_setup/Mixsmith.app/Contents/MacOS/Mixsmith ;;
+          esac
+          python tests/ai_package.py "$EXE"
       - uses: actions/upload-artifact@v4
         with:
           name: Mixsmith-${{ matrix.name }}

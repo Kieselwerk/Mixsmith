@@ -11,6 +11,7 @@ Mixsmith – Start, Kommandozeile und Trennungs-Worker.
   python mixsmith.py --learn "C:\\Referenzen" --name "Mein Profil"
   python mixsmith.py --extract-stems --model auto --out "C:\\Stems" song.wav
   python mixsmith.py --extract-stems --groups guitar,no_guitar --out "C:\\Stems" song.wav      (nur die Gitarre und der Song ohne Gitarre)
+  python mixsmith.py --install-ai      (lädt die KI-Trennung nach; --remove-ai entfernt sie wieder)
 
 Mix-Optionen: --balance --tone --dynamics --transients --stereo --fx (je 0..1) --peak-db -3 --master [--master-profile NAME] [--preset stream|…]
 Mastering-Optionen: --preset stream|apple|loud|club|cd --peak sample|true --ceiling -0.1 --lufs -11.4 --strength 1.0 --max-eq 9
@@ -40,7 +41,7 @@ def _ensure_streams():
         try: s.reconfigure(errors="replace")
         except Exception: pass
 
-GUI_FLAGS = ("--no-splash",)
+GUI_FLAGS = ("--no-splash", "--ai-setup")          # --ai-setup: the installer asks the window to download the AI part right away
 
 def number(lo, hi):
     """Type of an option: a number within these limits (also rejects nan)."""
@@ -84,6 +85,7 @@ def _cli(argv):
                                      "alles ohne sie: instrumental (= ohne Gesang), no_lead, no_backing, no_drums, no_bass, no_guitar, no_piano, no_other; "
                                      "roles = je Rolle eine Datei. Mit --extract-stems: nur diese Dateien statt aller Spuren")
     ap.add_argument("--overwrite", action="store_true", help="vorhandene Ausgabedateien und Profile gleichen Namens ersetzen (sonst werden neue nummeriert)")
+    ap.add_argument("--install-ai", action="store_true", help="KI-Trennung herunterladen und einrichten (je nach Rechner 0,3 bis 4 GB)"); ap.add_argument("--remove-ai", action="store_true", help="heruntergeladene KI-Trennung wieder entfernen")
     ap.add_argument("--no-splash", action="store_true", help=argparse.SUPPRESS)
     a = ap.parse_args([re.sub(r"^-(\d+),(\d+)$", r"-\1.\2", s) for s in argv])            # "-11,4" would count as an unknown option
     width = lambda: (a.width, 0.0) if a.width in ("profil", "aus") else ("manuell", a.width)
@@ -105,6 +107,21 @@ def _cli(argv):
         keys = [k.strip() for k in (a.groups or "").split(",") if k.strip()]; bad = [k for k in keys if k not in possible]
         if bad: raise RuntimeError("Unbekannte Gruppe(n): %s – möglich sind %s" % (", ".join(bad), ", ".join(possible)))
         return keys
+    if a.remove_ai:
+        import ai_setup
+        ai_setup.remove(); print("Die heruntergeladene KI-Trennung ist entfernt.")
+        if not a.install_ai: return
+    if a.install_ai:
+        import ai_setup
+        if mc.separation_available(): print("Die KI-Trennung ist schon da."); return
+        pl = ai_setup.plan(); print("KI-Trennung: %s\nDownload %s nach %s" % (pl["text"], ai_setup.gb(pl["download"]), mc.AI_DIR)); last = [-1]
+        def say(t, frac=[0.0]):
+            if t.startswith("Lade"):
+                k = int(frac[0]*20)
+                if k == last[0]: return
+                last[0] = k
+            print("  "+t, flush=True)
+        ai_setup.install(log=say, progress=lambda f: say.__defaults__[0].__setitem__(0, f)); return
     if a.extract_stems:
         if not a.files: raise RuntimeError("Keine Dateien angegeben.")
         import mix_core as mx

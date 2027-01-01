@@ -1,17 +1,18 @@
 # -*- coding: utf-8 -*-
 """Builds the Mixsmith packages.
 
-  python build.py light     -> Mixsmith.exe (portable, ohne KI-Trennung, PyInstaller onefile)
-  python build.py full      -> installer/Mixsmith-<ver>-Setup.exe (Vollversion mit KI, PyInstaller onedir + Inno Setup)
-  python build.py msi       -> dist/Mixsmith-<ver>-win64.msi (ohne KI, cx_Freeze)
+  python build.py light     -> Mixsmith.exe (portable, lädt die KI-Trennung auf Wunsch nach, PyInstaller onefile)
+  python build.py full      -> installer/Mixsmith-<ver>-Setup.exe (KI schon enthalten, rund 3 GB, PyInstaller onedir + Inno Setup)
+  python build.py msi       -> dist/Mixsmith-<ver>-win64.msi (lädt die KI auf Wunsch nach, cx_Freeze)
   python build.py source    -> installer/Mixsmith-<ver>-Quelltext.zip (vollständiger Quelltext, GPLv3)
-  python build.py setup     -> installer/Mixsmith-<ver>-Windows-Setup.exe (ohne KI, Installer im Kieselwerk-Stil)
+  python build.py setup     -> installer/Mixsmith-<ver>-Windows-Setup.exe (Standard: lädt die KI auf Wunsch nach, Installer im Kieselwerk-Stil)
 """
 import os, sys, shutil, subprocess, re, zipfile
 HERE = os.path.dirname(os.path.abspath(__file__)); os.chdir(HERE)
 VER = re.search(r'APP_VERSION = "([^"]+)"', open("audio_core.py", encoding="utf-8").read()).group(1)
 NAME = "Mixsmith"
-DATA = ["--add-data", "logo.ico;.", "--add-data", "logo.png;.", "--add-data", "README.md;.", "--add-data", "LICENSE;.", "--add-data", "LIZENZEN.md;."]
+DATA = ["--add-data", "logo.ico;.", "--add-data", "logo.png;.", "--add-data", "README.md;.", "--add-data", "LICENSE;.", "--add-data", "LIZENZEN.md;.",
+        "--add-data", "ai_packages.json;.", "--add-data", "audio_core.py;ai_worker"]          # for the AI part that the program downloads on request (ai_setup.py)
 for f in ("Mixsmith-Tutorial.mp4", "Mixsmith-Tutorial.json"):          # tutorial video with Mixi (python tutorial/make_tutorial.py)
     if os.path.exists(os.path.join("tutorial", f)): DATA += ["--add-data", "tutorial/%s;tutorial" % f]
 LIGHT_EXCLUDES = ["torch", "torchaudio", "torchvision", "audio_separator", "onnxruntime", "onnx", "librosa", "numba", "llvmlite", "matplotlib",
@@ -53,7 +54,7 @@ def setup():
 def msi():
     run([sys.executable, "setup_cx.py", "bdist_msi"])
 
-SOURCE = ["audio_core.py", "mix_core.py", "mixsmith_gui.py", "mixsmith.py", "build.py", "make_logo.py", "setup_cx.py", "setup_inno.iss", "requirements.txt",
+SOURCE = ["ai_setup.py", "ai_packages.json", "audio_core.py", "mix_core.py", "mixsmith_gui.py", "mixsmith.py", "build.py", "make_logo.py", "setup_cx.py", "setup_inno.iss", "requirements.txt",
           "README.md", "AGENTS.md", "LICENSE", "LIZENZEN.md", "logo.ico", "logo.png", "logo_1024.png", "profiles", "packaging", "tests", ".github", ".gitattributes", ".gitignore",
           "docs", "tutorial/capture_screens.py", "tutorial/make_tutorial.py", "tutorial/mascot.py", "tutorial/voices/mixi_voice.py", "tutorial/Mixsmith-Tutorial.json"]
 

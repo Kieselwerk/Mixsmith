@@ -13,6 +13,7 @@ from PySide6.QtWidgets import (QApplication, QWidget, QMainWindow, QFrame, QLabe
                                QRadioButton, QToolTip, QProxyStyle, QStyle, QAbstractButton)
 
 import audio_core as mc
+import ai_setup
 import mix_core as mx
 
 try:
@@ -32,7 +33,7 @@ C = dict(bg="#0d1117", side="#090c11", card="#141a22", card2="#1a212b", field="#
 ICON_FONT = "Segoe Fluent Icons"
 I = dict(mix="", master="", track="", stems="", settings="", add="", folder="", delete="",
          play="", pause="", stop="", open="", info="", refresh="", more="", check="",
-         cancel="", warn="", learn="", preview="", gpu="", help="", export="")
+         cancel="", warn="", learn="", preview="", gpu="", help="", export="", down="")
 
 HELP = {
  "profil": "Das Referenzprofil beschreibt den Zielklang: Lautheit, Stereobreite und das Langzeitspektrum, gemittelt aus Referenztiteln.\n\n"
@@ -141,7 +142,7 @@ C["mono"] = "font-family: 'Cascadia Mono', Consolas;" if WIN else ("font-family:
 C["basept"] = "13" if MAC else "10"
 USE_ICON_FONT = True
 FALLBACK_ICONS = dict(mix="☷", master="≋", track="♪", stems="☰", settings="⚙", add="+", folder="▤", delete="✕", play="▶", pause="❚❚", stop="■",
-                      open="↗", info="ⓘ", refresh="↻", more="…", check="✓", cancel="✕", warn="⚠", learn="✚", preview="◉", gpu="▣", help="?", export="↗")
+                      open="↗", info="ⓘ", refresh="↻", more="…", check="✓", cancel="✕", warn="⚠", learn="✚", preview="◉", gpu="▣", help="?", export="↗", down="↓")
 
 QSS = """
 * {{ {uifont} font-size: {basept}pt; color: {text}; }}
@@ -413,8 +414,21 @@ def folder_audio(parent, folder):
     if not ps: QMessageBox.information(parent, "Keine Audiodateien", "In „%s“ liegen keine Audiodateien (WAV, FLAC, AIFF, OGG, MP3).\nUnterordner werden nicht durchsucht." % os.path.normpath(folder))
     return ps
 
+def main_window(w):
+    """The main window that w belongs to (also from a dialog)."""
+    while w is not None and not isinstance(w, MainWindow): w = getattr(w, "win", None) or w.parentWidget()
+    return w
+
 def separation_ready(parent, title):
-    """Can the AI separation run? Otherwise a message says what is missing."""
+    """Can the AI separation run? When it is not installed yet, the program offers to download it."""
+    if not mc.separation_available():
+        win = main_window(parent)
+        if win is None: QMessageBox.information(parent, title, mc.separation_problem()); return False
+        if win.ai_dialog().busy: win.show_ai(parent); return False
+        try: size = ai_setup.gb(ai_setup.plan()["download"])
+        except RuntimeError as e: QMessageBox.information(parent, title, str(e)); return False
+        if QMessageBox.question(parent, title, "Dafür braucht Mixsmith die KI-Trennung, und die ist noch nicht installiert.\n\nJetzt laden? Sie ist kostenlos, der Download ist %s groß." % size) != QMessageBox.Yes: return False
+        win.show_ai(parent, start=True); return mc.separation_available()
     why = mc.separation_problem()
     if why: QMessageBox.information(parent, title, why)
     return not why
@@ -1263,7 +1277,7 @@ class MixPage(Page):
         if not self.strips:
             self.mix_note.setText("Spuren hierher in die Liste oben ziehen – jede Spur bekommt einen Kanal. Die Rolle (Gesang, Drums, …) erkennt das Programm am Dateinamen.")
         elif self.mode == "song":
-            self.mix_note.setText("Die KI-Trennung ist in dieser Version nicht installiert – Rohmixe können nicht zerlegt werden. Nachrüsten: siehe Anleitung, „KI-Trennung“." if not mc.separation_available() else
+            self.mix_note.setText("Fertige Songs zerlegt die KI-Trennung, und die ist noch nicht installiert. Bei der ersten Vorschau fragt Mixsmith, ob es sie laden soll." if not mc.separation_available() else
                                   "Kanäle = Spuren nach der KI-Trennung. Die Einstellungen gelten für alle Songs der Liste. „Rest“ enthält, was die Trennung keiner Spur zuordnen konnte.")
         else: self.mix_note.setText("Fader, Panorama, Stumm und Solo wirken sofort. Klick auf einen Kanal zeigt rechts seine Klangregler.")
         self.select_channel(0 if self.strips and self.sel is None else (self.sel if self.sel is not None and self.sel < len(self.strips) else None))
@@ -1747,8 +1761,8 @@ class MasterPage(Page):
         self.s_width.setEnabled(k != "aus")
     def on_stem_on(self, on):
         ok = mc.separation_available()
-        for w in self.s_st.values(): w.setEnabled(on and ok)
-        if not ok: self.stem_on.setEnabled(False); self.stem_note.setText("In dieser Version ist die KI-Trennung nicht installiert. Nachrüsten: siehe Anleitung, „KI-Trennung“.")
+        for w in self.s_st.values(): w.setEnabled(on)
+        if not ok: self.stem_note.setText("Braucht die KI-Trennung, und die ist noch nicht installiert. Bei der ersten Vorschau fragt Mixsmith, ob es sie laden soll." if on else "Aus: der Mix bleibt unverändert.")
         else:
             plan = mc.sep_plan("auto", refresh=False)
             self.stem_note.setText(("Trennung: %s · %s" % (mc.SEP_MODELS[plan["model"]]["label"].split(" · ")[0], plan["message"])) if on else "Aus: der Mix bleibt unverändert.")
@@ -2231,7 +2245,6 @@ class LearnInstrumentDialog(DialogBase):
         sb.addLayout(row(QLabel("Trennmodell"), self.model, HelpDot("model")))
         sb.addLayout(row(self.save_stems, self.stems_dir, btn("", I["folder"], slot=lambda: self.stems_dir.setText(QFileDialog.getExistingDirectory(self, "Stems-Ordner") or self.stems_dir.text()))))
         self.v.addWidget(self.sep_box); self.src.changed.connect(lambda k: self.sep_box.setVisible(k == "song")); self.sep_box.hide()
-        if not mc.separation_available(): self.src.btns["song"].setEnabled(False); self.src.btns["song"].setToolTip("KI-Trennung ist in dieser Version nicht installiert.")
         self.fx = self.pref_box(QCheckBox("Effekte mit anlernen: Delay, Hall, Tremolo, Chorus/Flanger (dauert länger)"), "learn_fx_track")
         self.v.addLayout(row(self.fx, HelpDot("t_fx"), "stretch"))
         self.files = FileTable(["Referenzen"]); self.files.setMinimumHeight(140); self.files.dropped.connect(self.add); self.v.addWidget(self.files, 1)
@@ -2280,8 +2293,6 @@ class LearnMixDialog(DialogBase):
         self.files.parent_remove = self.remove_refs
         self.v.addWidget(self.prog); self.log.setMaximumHeight(160); self.v.addWidget(self.log)
         self.go = btn("Anlernen", I["learn"], kind="primary", slot=self.run); self.v.addLayout(row("stretch", btn("Schließen", slot=self.reject), self.go))
-        if not mc.separation_available():
-            self.go.setEnabled(False); self.log.appendPlainText("Mix-Profile lernen braucht die KI-Trennung. "+mc.separation_problem())
     add = LearnProfileDialog.add; pick = LearnProfileDialog.pick; pick_dir = LearnProfileDialog.pick_dir
     def run(self):
         name = mc.safe_name(self.name.text().strip())
@@ -2608,8 +2619,6 @@ class StemsPage(Page):
         rl.addWidget(gc); rl.addStretch(1)
         self.out = OutputBar(desktop_dir("Stems"), "Stems erstellen")
         self.out.primary.clicked.connect(self.start); self.out.cancel.clicked.connect(self.stop); self.v.addWidget(self.out)
-        if not mc.separation_available():
-            self.out.primary.setEnabled(False); self.dev.setText(mc.separation_problem())
         self.on_model(); self.refresh_dev()
     def model(self):
         b = self.models.checkedButton(); return b.key if b else "auto"
@@ -2643,7 +2652,7 @@ class StemsPage(Page):
     def delete_group(self, i):
         if 0 <= i < len(self.groups): self.groups.pop(i); self.fill_groups()
     def refresh_dev(self):
-        if not mc.separation_available(): return
+        if not mc.separation_available(): self.dev.setText("Die KI-Trennung ist noch nicht installiert. „Stems erstellen“ fragt, ob Mixsmith sie laden soll."); return
         g = mc.gpu_info(refresh=True); plan = mc.sep_plan(self.model(), refresh=False)
         lines = []
         if g["ok"]: lines.append("%s · %.1f GB, davon %.1f GB frei" % (g["name"], g["total_gb"], g["free_gb"]))
@@ -2739,6 +2748,8 @@ class SettingsPage(Page):
         sa, lay = scroll_column(); self.v.addWidget(sa, 1); sa.widget().setMaximumWidth(980)
         gc = Card("KI-Trennung & Grafikkarte", help_key="vram")
         self.gpu = QLabel(""); self.gpu.setObjectName("muted"); self.gpu.setWordWrap(True); gc.add(self.gpu)
+        self.ai_get = btn("KI-Trennung laden …", I["down"], kind="primary", slot=lambda: win.show_ai(self)); self.ai_del = btn("KI-Trennung entfernen", I["delete"], kind="ghost", slot=self.remove_ai)
+        gc.add(row(self.ai_get, self.ai_del, "stretch"))
         self.cpu = QCheckBox("Nur CPU verwenden (Grafikkarte nicht belegen)"); self.cpu.setChecked(s.get("force_cpu", False)); gc.add(self.cpu)
         self.lim_on = QCheckBox("Grafikspeicher begrenzen"); self.lim_on.setChecked(bool(s.get("vram_limit")))
         self.lim = SliderRow("höchstens", 1.0, 16.0, float(s.get("vram_limit") or 3.0), 0.1, " GB")
@@ -2768,11 +2779,18 @@ class SettingsPage(Page):
         s = self.win.settings; s["force_cpu"] = self.cpu.isChecked(); s["vram_limit"] = mc.VRAM_LIMIT_GB; s["open_after"] = self.open_after.isChecked()
         if hasattr(self.win, "gpu_chip"): self.win.update_chip()
     def refresh(self):
-        if mc.separation_available():
+        have = mc.separation_available(); self.ai_get.setVisible(not have); self.ai_del.setVisible(bool(mc.ai_info()) and not mc.ai_built_in())
+        if have:
             g = mc.gpu_info(refresh=True)
             self.gpu.setText(("%s · %.1f GB Grafikspeicher, %.1f GB frei." % (g["name"], g["total_gb"], g["free_gb"])) if g["ok"] else "Keine NVIDIA-Grafikkarte erkannt – die Trennung läuft auf der CPU.")
-        else: self.gpu.setText("KI-Stem-Trennung ist in dieser Version nicht installiert.")
+            if mc.ai_info().get("flavor", "").endswith("-cpu") and g["ok"] and not mc.ai_built_in(): self.gpu.setText("%s erkannt, geladen ist aber die KI-Trennung für den Prozessor. Zum Wechseln entfernen und neu laden." % g["name"])
+        else: self.gpu.setText("Die KI-Trennung ist noch nicht installiert. Sie zerlegt Songs in Gesang, Drums, Bass, Gitarre, Piano und Rest.")
         self.cache.setText("KI-Stems (für Mixing und Stem-Balance) werden je Song zwischengespeichert: %.0f MB belegt (höchstens 3 GB, ältere werden automatisch entfernt)." % mc.cache_size_mb())
+    def remove_ai(self):
+        if QMessageBox.question(self, "KI-Trennung entfernen", "Die KI-Trennung löschen? Das gibt mehrere hundert MB bis einige GB frei:\n%s\n\nProfile, Einstellungen und geladene Modelle bleiben. Sie lässt sich jederzeit neu laden." % mc.AI_DIR) != QMessageBox.Yes: return
+        try: ai_setup.remove()
+        except Exception as e: QMessageBox.warning(self, "KI-Trennung entfernen", str(e))
+        self.win.ai_changed()
     def clear_cache(self):
         mc.clear_cache(); self.refresh()
         if mc.cache_size_mb() >= 1: self.cache.setText(self.cache.text()+"\nDie Stems des laufenden Auftrags bleiben, bis er fertig ist.")
@@ -2782,6 +2800,45 @@ class SettingsPage(Page):
     def readme(self):
         p = mc.res_path("README.md")
         if p: QDesktopServices.openUrl(QUrl.fromLocalFile(p))
+
+# ============================================================== download of the AI part
+class AiDialog(QDialog):
+    """Downloads the AI separation (ai_setup.py). Stays open next to the main window, so that work can go on meanwhile."""
+    def __init__(self, win):
+        super().__init__(win); self.win = win; self.busy = False; self.ev = None; self.close_win = False
+        self.setWindowTitle("KI-Trennung laden"); self.setStyleSheet(QSS); self.setMinimumWidth(620)
+        v = QVBoxLayout(self); v.setContentsMargins(22, 18, 22, 18); v.setSpacing(12)
+        t = QLabel("KI-Trennung laden"); t.setObjectName("pageTitle"); t.setStyleSheet("font-size:15pt;font-weight:600;"); v.addWidget(t)
+        a = QLabel("Die KI-Trennung zerlegt Songs in Gesang, Drums, Bass, Gitarre, Piano und Rest. Mixsmith braucht sie, um Mix-Profile aus Songs anzulernen, fertige Songs neu zu mischen, "
+                   "Stems zu extrahieren und beim Mastering die Stem-Balance zu ändern."); a.setWordWrap(True); v.addWidget(a)
+        self.info = QLabel(""); self.info.setObjectName("muted"); self.info.setWordWrap(True); self.info.setTextInteractionFlags(Qt.TextSelectableByMouse); v.addWidget(self.info)
+        self.prog = QProgressBar(); self.prog.setRange(0, 1000); self.prog.setFixedHeight(6); self.prog.setTextVisible(False); v.addWidget(self.prog)
+        self.state = QLabel(""); self.state.setWordWrap(True); self.state.setMinimumHeight(36); self.state.setAlignment(Qt.AlignTop | Qt.AlignLeft); self.state.setTextInteractionFlags(Qt.TextSelectableByMouse); v.addWidget(self.state)
+        self.b_close = btn("Später", slot=self.reject); self.b_go = btn("Jetzt laden", I["down"], kind="primary", slot=self.start); v.addLayout(row("stretch", self.b_close, self.b_go))
+        dark_title(self); tame(self)
+    def prepare(self):
+        """Shows what would be downloaded for this computer."""
+        if self.busy: return
+        self.prog.setValue(0); self.prog.hide(); self.state.setText(""); set_btn_text(self.b_close, "Später"); self.b_go.show(); set_btn_text(self.b_go, "Jetzt laden"); self.b_go.setEnabled(True)
+        try:
+            p = ai_setup.plan(); self.info.setText("Ihr Rechner: %s.\nDownload: %s, kostenlos. Installiert belegt sie etwa %s in:\n%s" % (p["text"], ai_setup.gb(p["download"]), ai_setup.gb(p["disk"]), mc.AI_DIR))
+        except Exception as e: self.info.setText(str(e)); self.b_go.setEnabled(False)
+    def start(self):
+        if self.busy or not self.b_go.isEnabled(): return
+        self.busy = True; self.ev = threading.Event(); self.b_go.hide(); self.prog.show(); set_btn_text(self.b_close, "Abbrechen"); self.state.setText("Verbinde …"); ev = self.ev
+        run_bg(self, lambda b: ai_setup.install(log=b.log.emit, progress=b.progress.emit, cancel=ev), self._done, self._fail, on_log=self._log, on_prog=lambda f: self.prog.setValue(int(f*1000)))
+        self.win.update_chip()
+    def _log(self, t): self.state.setText(t+("\nSie können weiterarbeiten, das Laden läuft nebenher." if t.startswith("Lade") and not self.isModal() else ""))
+    def _done(self, _f):
+        self.busy = False; self.state.setText("Fertig. Die KI-Trennung ist einsatzbereit. Die KI-Modelle (je 55 bis 700 MB) lädt Mixsmith beim ersten Einsatz."); set_btn_text(self.b_close, "Schließen"); self.win.ai_changed(); QApplication.alert(self, 3000)
+    def _fail(self, m):
+        self.busy = False; set_btn_text(self.b_close, "Schließen"); set_btn_text(self.b_go, "Weiter laden" if m == "Abgebrochen." else "Noch einmal versuchen"); self.b_go.show(); self.b_go.setEnabled(True)
+        self.state.setText("Abgebrochen. Was schon geladen ist, bleibt erhalten." if m == "Abgebrochen." else m); self.win.ai_changed()
+    def reject(self):
+        if self.busy:
+            if QMessageBox.question(self, "KI-Trennung laden", "Das Laden abbrechen? Was schon geladen ist, bleibt erhalten.") == QMessageBox.Yes and self.ev: self.ev.set()
+            return
+        super().reject()
 
 # ============================================================== tutorial video
 TUTORIAL = "Mixsmith-Tutorial.mp4"
@@ -2890,7 +2947,7 @@ class MainWindow(QMainWindow):
     def clean_settings(s):
         """Drops values of the wrong type (settings file edited by hand or damaged), so that the program always starts."""
         number = mc.is_number; flag = lambda v: isinstance(v, bool)
-        ok = dict(open_after=flag, maximized=flag, tutorial_offered=flag, asked_shortcut=flag, last_dir=lambda v: isinstance(v, str), page=lambda v: isinstance(v, str), force_cpu=flag, vram_limit=lambda v: v is None or (number(v) and v > 0),
+        ok = dict(open_after=flag, maximized=flag, tutorial_offered=flag, asked_shortcut=flag, asked_ai=flag, last_dir=lambda v: isinstance(v, str), page=lambda v: isinstance(v, str), force_cpu=flag, vram_limit=lambda v: v is None or (number(v) and v > 0),
                   geometry=lambda v: isinstance(v, list) and len(v) == 4 and all(number(a) for a in v), **{k: (lambda v: isinstance(v, dict)) for k, _g, _t, _c in PAGES})
         s = {k: v for k, v in s.items() if k not in ok or ok[k](v)}
         if "geometry" in s: s["geometry"] = [int(v) for v in s["geometry"]]
@@ -2917,8 +2974,23 @@ class MainWindow(QMainWindow):
         if key == "stems": self.pages["stems"].refresh_dev()
         if key == "master": self.pages["master"].reload_profiles()
         self.update_chip()
+    def ai_dialog(self):
+        if getattr(self, "_ai", None) is None: self._ai = AiDialog(self)
+        return self._ai
+    def show_ai(self, parent=None, start=False):
+        """Opens the download of the AI part: beside the window, or in front of an open dialog (which would block it otherwise)."""
+        d = self.ai_dialog(); d.prepare()
+        if start: QTimer.singleShot(0, d.start)
+        front = QApplication.activeModalWidget()
+        if front is not None and front is not d:
+            d.setParent(front, d.windowFlags()); d.exec(); d.setParent(self, d.windowFlags())
+        else: d.show(); d.raise_(); d.activateWindow()
+    def ai_changed(self):
+        """The AI part was installed or removed: every page shows it."""
+        mc.ai_info(refresh=True); self.pages["settings"].refresh(); self.pages["stems"].refresh_dev(); self.pages["stems"].on_model(); self.pages["master"].on_stem_on(self.pages["master"].stem_on.isChecked())
+        self.pages["mix"].build_strips(); self.update_chip()
     def update_chip(self):
-        if not mc.separation_available(): self.gpu_chip.setText("KI-Trennung: nicht installiert"); return
+        if not mc.separation_available(): self.gpu_chip.setText("KI-Trennung: wird geladen …" if getattr(self, "_ai", None) is not None and self._ai.busy else "KI-Trennung: nicht installiert\n(laden unter Einstellungen)"); return
         g = mc.gpu_info()
         if mc.FORCE_CPU: t = "KI-Trennung: CPU (Einstellung)"
         elif g["ok"]: t = "%s\n%.1f / %.1f GB frei" % (g["name"].replace("NVIDIA GeForce ", ""), g["free_gb"], g["total_gb"])
@@ -2936,15 +3008,19 @@ class MainWindow(QMainWindow):
         if moved:
             QMessageBox.information(self, mc.APP_NAME, "Aus dem Mastering-Tool übernommen: %d Profil(e) und Einstellungen.\nDie Daten des Mastering-Tools bleiben unverändert." %
                                     len([m for m in moved if m.endswith(".json") and "settings" not in m]))
+        ask_ai = not mc.separation_available() and not self.settings.get("asked_ai")
+        if "--ai-setup" in sys.argv and not mc.separation_available():          # chosen in the installer: starts at once, the questions below do not stop it
+            self.settings["asked_ai"] = True; ask_ai = False; self.save(); self.show_ai(start=True)
         if not self.settings.get("tutorial_offered") and tutorial_path():
             self.settings["tutorial_offered"] = True; self.save()
             if QMessageBox.question(self, "Willkommen bei %s" % mc.APP_NAME, "Möchten Sie ein kurzes Tutorial ansehen? Das Maskottchen Mixi erklärt in zweieinhalb Minuten die wichtigsten Funktionen.\n"
                                     "(Jederzeit wieder über „Tutorial ansehen“ in der Seitenleiste.)") == QMessageBox.Yes:
                 show_tutorial(self)
-        if self.settings.get("asked_shortcut") or MAC: return
-        self.settings["asked_shortcut"] = True; self.save()
-        if QMessageBox.question(self, "Desktop-Verknüpfung", "Eine Verknüpfung zu %s auf dem Desktop anlegen?\n(Später jederzeit unter Einstellungen.)" % mc.APP_NAME) == QMessageBox.Yes:
+        ask = not self.settings.get("asked_shortcut") and not MAC
+        if ask: self.settings["asked_shortcut"] = True; self.save()
+        if ask and QMessageBox.question(self, "Desktop-Verknüpfung", "Eine Verknüpfung zu %s auf dem Desktop anlegen?\n(Später jederzeit unter Einstellungen.)" % mc.APP_NAME) == QMessageBox.Yes:
             self.pages["settings"].shortcut()
+        if ask_ai: self.settings["asked_ai"] = True; self.save(); self.show_ai()
     def save(self):
         s = self.settings; s["last_dir"] = self.last_dir; gg = self.normalGeometry() if self.isMaximized() else self.geometry(); s["maximized"] = self.isMaximized(); s["geometry"] = [gg.x(), gg.y(), gg.width(), gg.height()]; s["page"] = getattr(self, "cur_key", "mix")
         for key, p in self.pages.items():
@@ -2954,6 +3030,10 @@ class MainWindow(QMainWindow):
     def closeEvent(self, e):
         busy = any(getattr(getattr(p, "out", None), "running", False) for p in self.pages.values())
         if busy and QMessageBox.question(self, mc.APP_NAME, "Es läuft noch ein Export. Abbrechen und %s beenden?" % mc.APP_NAME) != QMessageBox.Yes: e.ignore(); return
+        ai = getattr(self, "_ai", None)
+        if ai is not None and ai.busy:
+            if QMessageBox.question(self, mc.APP_NAME, "Die KI-Trennung wird noch geladen. Abbrechen und %s beenden?\nWas schon geladen ist, bleibt erhalten." % mc.APP_NAME) != QMessageBox.Yes: e.ignore(); return
+            ai.ev.set()
         for p in self.pages.values():
             for ev in (getattr(p, "cancel_ev", None), getattr(p, "prev_ev", None)):
                 if ev: ev.set()

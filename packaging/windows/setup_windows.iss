@@ -1,10 +1,10 @@
-; Inno Setup script for the Windows installer of Mixsmith (version without AI separation).
+; Inno Setup script for the Windows installer of Mixsmith (standard package; the program downloads the AI separation when it is ticked here, or later).
 ; Build:  python build.py setup   (PyInstaller onedir into dist_setup, then ISCC with this script)
 ; Wizard pictures in Kieselwerk style: python packaging/windows/make_wizard_images.py
 
 #define AppName "Mixsmith"
 #ifndef AppVersion
-  #define AppVersion "1.2.0"
+  #define AppVersion "1.2.1"
 #endif
 #define AppPublisher "Kieselwerk"
 #define AppExe "Mixsmith.exe"
@@ -66,6 +66,7 @@ german.FinishedHeadingLabel=Mixsmith ist installiert
 german.FinishedLabel=Mixsmith ist jetzt auf deinem Computer. Du findest es im Startmenü.%n%nTipp: Unter „Tutorial ansehen“ zeigt dir Mixi in zweieinhalb Minuten die wichtigsten Funktionen.
 
 [Tasks]
+Name: "ki"; Description: "KI-Trennung nach der Installation laden (kostenlos, 0,3 GB, mit NVIDIA-Grafikkarte 3 GB)"; GroupDescription: "KI-Trennung (zerlegt Songs in einzelne Spuren, geht auch später im Programm):"
 Name: "desktopicon"; Description: "Verknüpfung auf dem Desktop anlegen"; GroupDescription: "Zusätzliche Verknüpfungen:"
 
 [InstallDelete]
@@ -87,7 +88,13 @@ Name: "{autoprograms}\{#AppName}"; Filename: "{app}\{#AppExe}"; Comment: "Mische
 Name: "{autodesktop}\{#AppName}"; Filename: "{app}\{#AppExe}"; Tasks: desktopicon
 
 [Run]
-Filename: "{app}\{#AppExe}"; Description: "Mixsmith jetzt starten"; Flags: nowait postinstall skipifsilent
+Filename: "{app}\{#AppExe}"; Parameters: "--ai-setup"; Description: "Mixsmith jetzt starten und die KI-Trennung laden"; Flags: nowait postinstall skipifsilent; Tasks: ki
+Filename: "{app}\{#AppExe}"; Description: "Mixsmith jetzt starten"; Flags: nowait postinstall skipifsilent; Tasks: not ki
+
+[UninstallDelete]
+; the AI separation that the program downloaded; profiles, settings and models in %APPDATA%\Mixsmith stay
+Type: filesandordirs; Name: "{localappdata}\Mixsmith\ki"
+Type: dirifempty; Name: "{localappdata}\Mixsmith"
 
 [Code]
 { Kieselwerk colours (TColor is $00BBGGRR): sand #EFEBE4, petrol #256C70, graphite #1F2422, light petrol #BFD3D2 }

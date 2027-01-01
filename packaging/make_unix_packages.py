@@ -9,7 +9,7 @@ from PIL import Image
 HERE = os.path.dirname(os.path.abspath(__file__)); ROOT = os.path.dirname(HERE)
 VER = re.search(r'APP_VERSION = "([^"]+)"', open(os.path.join(ROOT, "audio_core.py"), encoding="utf-8").read()).group(1)
 OUT = os.path.join(ROOT, "installer")
-APP_FILES = ["audio_core.py", "mix_core.py", "mixsmith_gui.py", "mixsmith.py", "requirements.txt", "README.md", "LICENSE", "LIZENZEN.md", "logo.png", "logo.ico"]
+APP_FILES = ["ai_setup.py", "ai_packages.json", "audio_core.py", "mix_core.py", "mixsmith_gui.py", "mixsmith.py", "requirements.txt", "README.md", "LICENSE", "LIZENZEN.md", "logo.png", "logo.ico"]
 
 def app_entries():
     for f in APP_FILES: yield f, open(os.path.join(ROOT, f), "rb").read()
@@ -46,7 +46,7 @@ def macos():
                              "   macOS 15 und neuer: danach Systemeinstellungen → Datenschutz & Sicherheit → „Dennoch öffnen“.\n"
                              "   Bis macOS 14: Rechtsklick auf die Datei → „Öffnen“ und bestätigen.\n"
                              "2. Die Frage nach der KI-Stem-Trennung beantworten.\n3. Mixsmith liegt danach im Ordner Programme (Ihres Benutzers).\n\n"
-                             "Voraussetzung: Python 3.10+ (python.org oder Homebrew); für die KI-Trennung zusätzlich ffmpeg (brew install ffmpeg).\n"
+                             "Voraussetzung: Python 3.10+ (python.org oder Homebrew).\n"
                              "Entfernen: ~/Library/Application Support/Mixsmith-App/uninstall.command\n") % VER)
     return out
 

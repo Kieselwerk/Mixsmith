@@ -17,12 +17,7 @@ for c in /opt/homebrew/bin/python3 /usr/local/bin/python3 /Library/Frameworks/Py
 done
 [ -n "$PY" ] || fail "Python 3.10 oder neuer fehlt. Bitte von python.org installieren (oder: brew install python) und das Skript erneut öffnen."
 
-if [ "$("$PY" -c 'import platform; print(platform.machine())')" = "x86_64" ]; then
-  KI="Nein"          # PyTorch is no longer made for Intel Macs
-  say "Die KI-Trennung gibt es auf Macs mit Intel-Prozessor nicht, alles andere wird installiert."
-else
-  KI=$(osascript -e 'button returned of (display dialog "KI-Stem-Trennung mitinstallieren?\n\nErmöglicht Mixing nach Referenzsongs, Rohmix-Zerlegung, Stems extrahieren, Stem-Balance und KI-Effektanalyse (ca. 2–3 GB Download; auf Apple Silicon mit Metal-Beschleunigung)." buttons {"Nein", "Ja"} default button "Ja" with title "Mixsmith '"$VER"'")' 2>/dev/null || echo "Nein")
-fi
+KI=$(osascript -e 'button returned of (display dialog "KI-Stem-Trennung gleich mitinstallieren?\n\nSie ermöglicht Mixing nach Referenzsongs, das Zerlegen fertiger Songs, Stems extrahieren und die Stem-Balance (rund 0,3 GB Download). Später geht das auch im Programm unter Einstellungen." buttons {"Nein", "Ja"} default button "Ja" with title "Mixsmith '"$VER"'")' 2>/dev/null || echo "Nein")
 
 say "Mixsmith $VER installieren (Python: $("$PY" -V))"
 mkdir -p "$SUP"
@@ -61,20 +56,16 @@ xattr -dr com.apple.quarantine "$APP" >/dev/null 2>&1 || true
 cat > "$SUP/uninstall.command" <<EOF
 #!/bin/bash
 # Entfernt das Programm. Eigene Profile und Einstellungen (~/Library/Application Support/Mixsmith) bleiben erhalten.
-rm -rf "$APP" "$SUP"
+rm -rf "$APP" "$SUP" "$HOME/Library/Application Support/Mixsmith/ki"
 echo "Mixsmith entfernt."
 EOF
 chmod +x "$SUP/uninstall.command"
 
 # The AI part comes last: the program is complete without it, and its download is the part that can fail.
 if [ "$KI" = "Ja" ]; then
-  say "KI-Trennung installieren"
-  if "$SUP/venv/bin/python" -m pip install "audio-separator[cpu]"; then
-    command -v ffmpeg >/dev/null 2>&1 || [ -x /opt/homebrew/bin/ffmpeg ] || [ -x /usr/local/bin/ffmpeg ] || \
-      osascript -e 'display alert "ffmpeg fehlt" message "Die KI-Trennung braucht ffmpeg. Mit Homebrew:  brew install ffmpeg"' >/dev/null 2>&1 || true
-  else
-    osascript -e 'display alert "KI-Trennung nicht installiert" message "Die Installation der KI-Trennung ist fehlgeschlagen, die Meldung steht im Terminal. Mixsmith ist installiert und läuft auch ohne sie. Zum Nachrüsten das Skript erneut öffnen."' >/dev/null 2>&1 || true
-  fi
+  say "KI-Trennung laden"
+  "$SUP/venv/bin/python" "$SUP/mixsmith.py" --install-ai || \
+    osascript -e 'display alert "KI-Trennung nicht installiert" message "Die Installation der KI-Trennung ist fehlgeschlagen, die Meldung steht im Terminal. Mixsmith ist installiert und läuft auch ohne sie. Später geht es im Programm unter Einstellungen."' >/dev/null 2>&1 || true
 fi
 
 say "Fertig."
