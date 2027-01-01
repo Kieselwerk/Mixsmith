@@ -33,6 +33,18 @@ Mixsmith misst Referenzsongs Spur für Spur und überträgt Balance, Klang, Dyna
 | **Stems extrahieren** | Songs per KI in Einzelspuren zerlegen: BS-RoFormer, Demucs, Gesang/Instrumental und DrumSep. Auf Wunsch auch der ganze Song ohne eine Spur, z. B. ohne Gitarre zum Mitspielen, und mehrere Spuren zusammen in einer Datei. |
 | **Tutorial** | Zweieinhalb Minuten Video, in dem das Maskottchen Mixi die wichtigsten Funktionen zeigt. |
 
+### Neu in 1.2.0
+
+- **„nur“ und „ohne“ für jede Spur:** zum Beispiel nur die Gitarre oder der ganze Song ohne sie. Das geht im Mix und beim Zerlegen fertiger Songs, auch mit eigenen Gruppen.
+- **Genauere Effektanalyse:** Delay, Hall, Chorus, Flanger und Tremolo werden neu gemessen und an echten Spuren mit bekannten Effekten geprüft. Die Zahlen stehen in [docs/TECHNIK.md](https://github.com/Kieselwerk/Mixsmith/blob/main/docs/TECHNIK.md#effektanalyse).
+- **Bessere KI-Trennung** bei Songs mit 48 oder 96 kHz.
+- **Nichts wird ungefragt überschrieben:** Mixsmith fragt, ob es nummerieren, ersetzen oder abbrechen soll.
+- Viele behobene Fehler, alle aufgelistet in [docs/AENDERUNGEN.md](https://github.com/Kieselwerk/Mixsmith/blob/main/docs/AENDERUNGEN.md).
+
+<p align="center">
+  <img src="https://raw.githubusercontent.com/Kieselwerk/Mixsmith/main/docs/screenshots/stems.jpg" alt="Seite Stems extrahieren: für jede Spur lässt sich „nur“ und „ohne“ ankreuzen" width="900">
+</p>
+
 ## So funktioniert es
 
 1. **Referenz anlernen.** Ein bis fünf Songs wählen, deren Mix gefällt. Die KI zerlegt sie in Gesang, Drums, Bass, Gitarre, Keys und Rest und misst jede Rolle: Pegel im Mix, Klangfarbe, Dynamik, Breite, Hall und Delay.
@@ -40,7 +52,7 @@ Mixsmith misst Referenzsongs Spur für Spur und überträgt Balance, Klang, Dyna
 3. **Anhören und fertigstellen.** Vorschau berechnen, zwischen A und B umschalten, am Mischpult nachregeln. Am Ende stehen Mix und Master als WAV bereit.
 
 <p align="center">
-  <img src="https://raw.githubusercontent.com/Kieselwerk/Mixsmith/main/docs/screenshots/mix_preview.jpg" alt="Vorschau mit Spektrum der Referenz, Messwerten und A/B-Player" width="49%">
+  <img src="https://raw.githubusercontent.com/Kieselwerk/Mixsmith/main/docs/screenshots/mix_preview.jpg" alt="Vorschau mit Spektrum der Referenz, Messwerten und A/B-Player, daneben die Auswahl der Spurgruppen für den Export" width="49%">
   <img src="https://raw.githubusercontent.com/Kieselwerk/Mixsmith/main/docs/screenshots/master.jpg" alt="Seite Mastering mit Spektrum, Messwerten und Zielprofil" width="49%">
 </p>
 
@@ -68,7 +80,7 @@ Die KI-Software (PyTorch und audio-separator, etwa 3 GB) installieren die Linux-
 
 Mixsmith ist noch nicht digital signiert. Windows meldet deshalb „Der Computer wurde durch Windows geschützt“, macOS einen nicht verifizierten Entwickler. Das ist keine Virenmeldung: Der komplette Quelltext liegt hier offen, und die Installer baut GitHub direkt aus diesem Repository.
 
-Eine Signatur kostet Geld, das ich als Einzelentwickler selbst bezahlen müsste: etwa 50 bis 70 € im Jahr für ein Windows-Zertifikat für Open-Source-Software und 99 $ im Jahr für das Apple-Entwicklerkonto. Spenden fließen zuerst in diese Signaturen.
+Für Windows bewerbe ich mich um eine kostenlose Signatur für freie Software (siehe [Code signing policy](#code-signing-policy)). Ob das klappt, entscheidet die SignPath Foundation. Sonst kostet ein Windows-Zertifikat für Open-Source-Software etwa 50 bis 70 € im Jahr. Für macOS führt kein Weg am Apple-Entwicklerkonto für 99 $ im Jahr vorbei. Spenden fließen zuerst in diese Signaturen.
 
 Was sich damit ändert: Auf dem Mac öffnet sich eine signierte und von Apple geprüfte App ohne den Umweg über die Systemeinstellungen. Unter Windows steht dann der Name des Herausgebers statt „Unbekannter Herausgeber“ im Dialog. Die SmartScreen-Meldung verschwindet dort nicht sofort, sondern erst, wenn genügend Leute die signierte Datei heruntergeladen haben.
 
