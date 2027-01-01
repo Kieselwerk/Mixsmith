@@ -42,6 +42,9 @@ jobs:
         run: |
           python -m pip install --upgrade pip
           pip install --only-binary=numba,llvmlite -r requirements.txt pyinstaller pillow   # newest numba has no Intel-Mac wheel: take the newest that has one
+      - name: Tests
+        shell: bash
+        run: python tests/run.py
       - name: PyInstaller
         shell: bash
         run: |
@@ -69,8 +72,8 @@ jobs:
           APP=Mixsmith.AppDir
           mkdir -p $APP/usr/bin $APP/usr/share/icons/hicolor/256x256/apps
           cp -r dist_setup/Mixsmith/. $APP/usr/bin/
-          cp packaging/linux/mixsmith.desktop $APP/
-          mkdir -p $APP/usr/share/metainfo && sed "s/@VER@/$VER/" packaging/linux/de.kieselwerk.mixsmith.metainfo.xml > $APP/usr/share/metainfo/de.kieselwerk.mixsmith.metainfo.xml
+          sed "s/@VER@/$VER/" packaging/linux/mixsmith.desktop > $APP/mixsmith.desktop
+          mkdir -p $APP/usr/share/metainfo && sed "s/@VER@/$VER/; s/@DATE@/$(date +%F)/" packaging/linux/de.kieselwerk.mixsmith.metainfo.xml > $APP/usr/share/metainfo/de.kieselwerk.mixsmith.metainfo.xml
           python -c "from PIL import Image; Image.open('logo_1024.png').resize((256,256)).save('$APP/mixsmith.png')"
           cp $APP/mixsmith.png $APP/usr/share/icons/hicolor/256x256/apps/
           printf '#!/bin/sh\nHERE="$(dirname "$(readlink -f "$0")")"\nexec "$HERE/usr/bin/Mixsmith" "$@"\n' > $APP/AppRun
@@ -85,7 +88,7 @@ jobs:
           plutil -replace CFBundleShortVersionString -string "$VER" "$PL"
           plutil -replace CFBundleVersion -string "$VER" "$PL"
           plutil -replace CFBundleDisplayName -string "Mixsmith" "$PL"
-          plutil -replace NSHumanReadableCopyright -string "© 2026 Kay Seufferheld, Kieselwerk, Augsburg. GNU GPLv3." "$PL"
+          plutil -replace NSHumanReadableCopyright -string "© 2026–2027 Kay Seufferheld, Kieselwerk, Augsburg. GNU GPLv3." "$PL"
           plutil -replace LSApplicationCategoryType -string "public.app-category.music" "$PL"
           codesign --force --deep --sign - dist_setup/Mixsmith.app
           brew install create-dmg

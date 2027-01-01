@@ -11,7 +11,7 @@ STRINGS = {
     "FileDescription": "Mixsmith – Mischen und Mastern nach Referenzsongs",
     "FileVersion": VER,
     "InternalName": "Mixsmith",
-    "LegalCopyright": "© 2026 Kay Seufferheld, Kieselwerk, Augsburg. GNU GPLv3.",
+    "LegalCopyright": "© 2026–2027 Kay Seufferheld, Kieselwerk, Augsburg. GNU GPLv3.",
     "OriginalFilename": "Mixsmith.exe",
     "ProductName": "Mixsmith",
     "ProductVersion": VER,

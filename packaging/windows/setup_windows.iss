@@ -4,7 +4,7 @@
 
 #define AppName "Mixsmith"
 #ifndef AppVersion
-  #define AppVersion "1.0.1"
+  #define AppVersion "1.2.0"
 #endif
 #define AppPublisher "Kieselwerk"
 #define AppExe "Mixsmith.exe"
@@ -21,7 +21,7 @@ AppContact=info@kieselwerk.com
 AppComments=Mischen und Mastern nach Referenzsongs. Kieselwerk, Kay Seufferheld, Augsburg.
 AppSupportURL=https://github.com/Kieselwerk/Mixsmith/issues
 AppUpdatesURL=https://kieselwerk.itch.io/mixsmith
-AppCopyright=© 2026 Kay Seufferheld, Kieselwerk, Augsburg
+AppCopyright=© 2026–2027 Kay Seufferheld, Kieselwerk, Augsburg
 VersionInfoCompany=Kieselwerk – Kay Seufferheld, Augsburg
 VersionInfoDescription=Mixsmith Setup – Mischen und Mastern nach Referenzsongs
 VersionInfoVersion={#AppVersion}
@@ -29,7 +29,7 @@ VersionInfoTextVersion={#AppVersion}
 VersionInfoProductName=Mixsmith
 VersionInfoProductVersion={#AppVersion}
 VersionInfoProductTextVersion={#AppVersion}
-VersionInfoCopyright=© 2026 Kay Seufferheld, Kieselwerk, Augsburg. GNU GPLv3.
+VersionInfoCopyright=© 2026–2027 Kay Seufferheld, Kieselwerk, Augsburg. GNU GPLv3.
 VersionInfoOriginalFileName=Mixsmith-{#AppVersion}-Windows-Setup.exe
 DefaultDirName={autopf}\{#AppName}
 DefaultGroupName={#AppName}

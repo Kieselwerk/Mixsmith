@@ -1,5 +1,6 @@
 # -*- coding: utf-8 -*-
 """Builds a Windows MSI installer (light version without AI separation):  python setup_cx.py bdist_msi"""
+import re
 from cx_Freeze import setup, Executable
 
 build_exe_options = dict(
@@ -17,9 +18,10 @@ bdist_msi_options = dict(
     install_icon="logo.ico",
     summary_data={"author": "Kieselwerk", "comments": "Mixing und Mastering nach Referenz"},
 )
+VER = re.search(r'APP_VERSION = "([^"]+)"', open("audio_core.py", encoding="utf-8").read()).group(1)
 setup(
     name="Mixsmith",
-    version="1.0.1",
+    version=VER,
     description="Mixing und Mastering nach Referenz",
     options={"build_exe": build_exe_options, "bdist_msi": bdist_msi_options},
     executables=[Executable("mixsmith.py", base="gui", target_name="Mixsmith.exe", icon="logo.ico",

@@ -15,7 +15,7 @@
   </description>
   <launchable type="desktop-id">mixsmith.desktop</launchable>
   <releases>
-    <release version="@VER@" date="2026-10-12"/>
+    <release version="@VER@" date="@DATE@"/>
   </releases>
   <content_rating type="oars-1.1"/>
 </component>

@@ -54,8 +54,8 @@ def msi():
     run([sys.executable, "setup_cx.py", "bdist_msi"])
 
 SOURCE = ["audio_core.py", "mix_core.py", "mixsmith_gui.py", "mixsmith.py", "build.py", "make_logo.py", "setup_cx.py", "setup_inno.iss", "requirements.txt",
-          "README.md", "LICENSE", "LIZENZEN.md", "logo.ico", "logo.png", "logo_1024.png", "profiles", "packaging", ".github",
-          "docs", "tutorial/capture_screens.py", "tutorial/make_tutorial.py", "tutorial/mascot.py", "tutorial/Mixsmith-Tutorial.json"]
+          "README.md", "AGENTS.md", "LICENSE", "LIZENZEN.md", "logo.ico", "logo.png", "logo_1024.png", "profiles", "packaging", "tests", ".github", ".gitattributes", ".gitignore",
+          "docs", "tutorial/capture_screens.py", "tutorial/make_tutorial.py", "tutorial/mascot.py", "tutorial/voices/mixi_voice.py", "tutorial/Mixsmith-Tutorial.json"]
 
 def source():
     """Complete corresponding source for the GPLv3 (offered next to every download)."""

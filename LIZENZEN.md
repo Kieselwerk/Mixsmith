@@ -50,7 +50,6 @@ Mitgeliefert wird nur das Demucs-Modell **htdemucs_6s** (MIT, Meta AI). Alle and
 | BS-RoFormer Viperx (ep 317) | viperx | Gesang / Instrumental |
 | htdemucs_ft | Meta AI (MIT) | Stem-Trennung in 4 Spuren |
 | MDX23C DrumSep | aufr33 & jarredou | Schlagzeug-Trennung |
-| MDX23C De-Reverb | aufr33 & jarredou | Effektanalyse (Hall) |
 | UVR De-Echo Normal | FoxJoy (Ultimate Vocal Remover) | Effektanalyse (Delay) |
 
 ## Profile

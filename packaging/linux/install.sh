@@ -3,8 +3,8 @@
 #   ./install.sh          Mixing, Mastering + Spur-Angleich
 #   ./install.sh --ki     zusätzlich KI-Stem-Trennung (PyTorch, ca. 3 GB)
 set -euo pipefail
-VER="1.0.0"
 SRC="$(cd "$(dirname "$0")" && pwd)"
+VER="$(sed -n 's/^APP_VERSION = "\(.*\)"/\1/p' "$SRC/audio_core.py" | tr -d '\r')"
 DEST="${XDG_DATA_HOME:-$HOME/.local/share}/mixsmith-app"
 BIN="$HOME/.local/bin"
 APPS="${XDG_DATA_HOME:-$HOME/.local/share}/applications"
@@ -34,26 +34,14 @@ python3 -c 'import venv, ensurepip' 2>/dev/null || { warn "Das Python-Modul venv
 python3 -c 'import ctypes.util, sys; sys.exit(0 if ctypes.util.find_library("portaudio") else 1)' || { warn "PortAudio fehlt – ohne sie gibt es keine Vorschau-Wiedergabe. Empfohlen:"; hint_packages; }
 
 mkdir -p "$DEST" "$BIN" "$APPS" "$ICONS"
-cp -r "$SRC"/audio_core.py "$SRC"/mix_core.py "$SRC"/mixsmith_gui.py "$SRC"/mixsmith.py "$SRC"/requirements.txt "$SRC"/README.md "$SRC"/logo.png "$SRC"/logo.ico "$SRC"/profiles "$DEST"/
+cp -r "$SRC"/audio_core.py "$SRC"/mix_core.py "$SRC"/mixsmith_gui.py "$SRC"/mixsmith.py "$SRC"/requirements.txt "$SRC"/README.md "$SRC"/LICENSE "$SRC"/LIZENZEN.md "$SRC"/logo.png "$SRC"/logo.ico "$SRC"/profiles "$DEST"/
 [ -d "$SRC/tutorial" ] && cp -r "$SRC/tutorial" "$DEST"/
 
 say "Python-Umgebung anlegen"
 [ -x "$DEST/venv/bin/python" ] || python3 -m venv "$DEST/venv"
 "$DEST/venv/bin/python" -m pip install --upgrade pip >/dev/null
 say "Pakete installieren (numpy, scipy, PySide6, …)"
-"$DEST/venv/bin/python" -m pip install -r "$DEST/requirements.txt"
-
-if [ "$KI" = 1 ]; then
-  if command -v nvidia-smi >/dev/null && nvidia-smi >/dev/null 2>&1; then
-    say "KI-Trennung mit NVIDIA-Unterstützung installieren (einige GB)"
-    "$DEST/venv/bin/python" -m pip install "audio-separator[gpu]"
-  else
-    say "KI-Trennung für die CPU installieren"
-    "$DEST/venv/bin/python" -m pip install torch torchaudio --index-url https://download.pytorch.org/whl/cpu
-    "$DEST/venv/bin/python" -m pip install "audio-separator[cpu]"
-  fi
-  command -v ffmpeg >/dev/null || { warn "ffmpeg fehlt – die KI-Trennung braucht es:"; hint_packages; }
-fi
+"$DEST/venv/bin/python" -m pip install -r "$DEST/requirements.txt" || { warn "Die Pakete konnten nicht installiert werden (Meldung siehe oben). Besteht eine Internetverbindung? Danach das Skript noch einmal starten."; exit 1; }
 
 cat > "$BIN/mixsmith" <<EOF
 #!/bin/sh
@@ -78,12 +66,36 @@ command -v gtk-update-icon-cache >/dev/null && gtk-update-icon-cache -q "${XDG_D
 cat > "$DEST/uninstall.sh" <<EOF
 #!/bin/sh
 # Entfernt das Programm. Eigene Profile und Einstellungen in ~/.local/share/Mixsmith bleiben erhalten.
-rm -f "$BIN/mixsmith" "$APPS/mixsmith.desktop" "$ICONS/mixsmith.png" "\$HOME/Desktop/mixsmith.desktop"
+DESK=\$(xdg-user-dir DESKTOP 2>/dev/null) || DESK=""
+[ -n "\$DESK" ] || DESK="\$HOME/Desktop"
+rm -f "$BIN/mixsmith" "$APPS/mixsmith.desktop" "$ICONS/mixsmith.png" "\$DESK/mixsmith.desktop" "\$HOME/Desktop/mixsmith.desktop"
 rm -rf "$DEST"
 echo "Mixsmith entfernt."
 EOF
 chmod +x "$DEST/uninstall.sh"
 
+# The AI part comes last: the program is complete without it, and its download is the part that can fail.
+install_ki() {
+  if command -v nvidia-smi >/dev/null && nvidia-smi >/dev/null 2>&1; then
+    say "KI-Trennung mit NVIDIA-Unterstützung installieren (einige GB)"
+    "$DEST/venv/bin/python" -m pip install "audio-separator[gpu]"
+  else
+    say "KI-Trennung für die CPU installieren"
+    "$DEST/venv/bin/python" -m pip install torch torchaudio --index-url https://download.pytorch.org/whl/cpu &&
+    "$DEST/venv/bin/python" -m pip install "audio-separator[cpu]"
+  fi
+}
+KI_TEXT="KI-Stem-Trennung später nachrüsten:  ./install.sh --ki"
+if [ "$KI" = 1 ]; then
+  if install_ki; then
+    KI_TEXT=""
+    command -v ffmpeg >/dev/null || { warn "ffmpeg fehlt – die KI-Trennung braucht es:"; hint_packages; }
+  else
+    warn "Die KI-Trennung konnte nicht installiert werden (Meldung siehe oben). Mixsmith läuft auch ohne sie."
+    KI_TEXT="Später noch einmal versuchen:  ./install.sh --ki"
+  fi
+fi
+
 say "Fertig. Start über das Anwendungsmenü (Mixsmith) oder mit:  mixsmith"
 case ":$PATH:" in *":$BIN:"*) ;; *) warn "$BIN ist nicht im PATH – im Menü starten oder PATH ergänzen." ;; esac
-[ "$KI" = 1 ] || echo "   KI-Stem-Trennung später nachrüsten:  ./install.sh --ki"
+[ -z "$KI_TEXT" ] || echo "   $KI_TEXT"

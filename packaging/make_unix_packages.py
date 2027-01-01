@@ -42,7 +42,9 @@ def macos():
         for n, d in app_entries(): add("app/" + n, d)
         add("app/logo.icns", icns())
         add("Mixsmith installieren.command", lf(os.path.join(HERE, "macos", "Mixsmith installieren.command")), 0o755)
-        add("LIESMICH.txt", ("Mixsmith %s für macOS\n\n1. Rechtsklick auf „Mixsmith installieren.command“ → Öffnen (beim ersten Mal bestätigen).\n"
+        add("LIESMICH.txt", ("Mixsmith %s für macOS\n\n1. „Mixsmith installieren.command“ öffnen. macOS hält das Skript beim ersten Mal an, weil es nicht signiert ist:\n"
+                             "   macOS 15 und neuer: danach Systemeinstellungen → Datenschutz & Sicherheit → „Dennoch öffnen“.\n"
+                             "   Bis macOS 14: Rechtsklick auf die Datei → „Öffnen“ und bestätigen.\n"
                              "2. Die Frage nach der KI-Stem-Trennung beantworten.\n3. Mixsmith liegt danach im Ordner Programme (Ihres Benutzers).\n\n"
                              "Voraussetzung: Python 3.10+ (python.org oder Homebrew); für die KI-Trennung zusätzlich ffmpeg (brew install ffmpeg).\n"
                              "Entfernen: ~/Library/Application Support/Mixsmith-App/uninstall.command\n") % VER)
