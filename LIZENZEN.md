@@ -24,7 +24,7 @@ Warum GPLv3: Mixsmith nutzt **pedalboard** (Spotify, GPLv3) für Hall, Kompresso
 | pyloudnorm | MIT | https://github.com/csteinmetz1/pyloudnorm |
 | Numba, llvmlite | BSD-2-Clause, Apache-2.0 mit LLVM-Ausnahme | https://numba.pydata.org |
 
-Nur in der Vollversion (KI-Trennung):
+Nur für die KI-Trennung. Die üblichen Pakete enthalten diese Bibliotheken nicht, Mixsmith lädt sie auf Wunsch von PyPI, pytorch.org und GitHub (genaue Liste mit Adressen: `ai_packages.json`). Das Setup aus `python build.py full` enthält sie:
 
 | Bibliothek | Lizenz | Quelle |
 |---|---|---|
@@ -36,13 +36,16 @@ Nur in der Vollversion (KI-Trennung):
 | julius, einops, beartype, rotary-embedding-torch, samplerate, pydub, PyYAML | MIT | PyPI |
 | ml_collections, requests | Apache-2.0 | PyPI |
 | tqdm | MPL-2.0 und MIT | https://github.com/tqdm/tqdm |
-| ffmpeg 7.1 (Build von gyan.dev, `bin/ffmpeg.exe`) | GPL-3.0 | Quelltext: https://ffmpeg.org/releases/ffmpeg-7.1.tar.xz, Build: https://www.gyan.dev/ffmpeg/builds/ |
+| Python (python-build-standalone) | PSF-2.0 und Lizenzen der enthaltenen Bibliotheken | https://github.com/astral-sh/python-build-standalone |
+| Visual-C++-Laufzeit (nur Windows, aus dem Paket msvc-runtime) | Microsoft-Lizenz, weitergabefähig | https://pypi.org/project/msvc-runtime/ |
+| ffmpeg 7.1 (nachgeladen aus dem Paket imageio-ffmpeg) | GPL-3.0 (Paket: BSD-2-Clause) | https://github.com/imageio/imageio-ffmpeg |
+| ffmpeg 7.1 (nur im Setup aus `build.py full`, Build von gyan.dev, `bin/ffmpeg.exe`) | GPL-3.0 | Quelltext: https://ffmpeg.org/releases/ffmpeg-7.1.tar.xz, Build: https://www.gyan.dev/ffmpeg/builds/ |
 
 Die Lizenztexte der Python-Bibliotheken liegen in den Programmdateien jeweils im Ordner `<paket>.dist-info`.
 
 ## KI-Modelle
 
-Mitgeliefert wird nur das Demucs-Modell **htdemucs_6s** (MIT, Meta AI). Alle anderen Modelle liefert Mixsmith **nicht** mit. Es lädt sie beim ersten Einsatz über python-audio-separator aus den Quellen der jeweiligen Autoren in den Benutzerordner. Für diese Modelle gelten die Bedingungen ihrer Autoren:
+Die üblichen Pakete enthalten keine Modelle; nur dem Setup aus `python build.py full` liegt das Demucs-Modell **htdemucs_6s** (MIT, Meta AI) bei. Mixsmith lädt die Modelle beim ersten Einsatz über python-audio-separator aus den Quellen der jeweiligen Autoren in den Benutzerordner. Für diese Modelle gelten die Bedingungen ihrer Autoren:
 
 | Modell | Autor | Wofür |
 |---|---|---|

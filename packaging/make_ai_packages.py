@@ -42,7 +42,7 @@ def resolve(name):
         put = lambda n, lines: open(os.path.join(d, n), "w").write("\n".join(lines)+"\n") and os.path.join(d, n)
         over = [s+" ; sys_platform == 'never'" for s in SKIP]+[c for c in cons if c.startswith("samplerate")]
         if name == "mac-intel": over += ["numpy==1.26.4", "torch==2.2.2"]          # below what audio-separator asks for; the workflow tests it
-        cmd = ["uv", "pip", "compile", put("in.txt", BASE+["torch==%s%s" % (torch, "+"+idx if idx else "")]), "-c", put("c.txt", cons), "--override", put("o.txt", over),
+        cmd = ["uv", "pip", "compile", put("in.txt", BASE+(["msvc-runtime==14.51.36231"] if name.startswith("win") else [])+["torch==%s%s" % (torch, "+"+idx if idx else "")]), "-c", put("c.txt", cons), "--override", put("o.txt", over),
                "--python-platform", plat, "--python-version", PY, "--only-binary", ":all:", "--no-header", "--no-annotate", "--index-strategy", "unsafe-best-match", "--default-index", PYPI, "-q"]
         if idx: cmd += ["--index", PT+idx]
         r = subprocess.run(cmd, capture_output=True, text=True, env=dict(os.environ, MACOSX_DEPLOYMENT_TARGET="13.0" if name == "mac-intel" else "14.0"))          # PyTorch for Apple Silicon needs macOS 14

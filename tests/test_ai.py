@@ -46,6 +46,10 @@ check("Zu altes macOS: Meldung", "macOS 14" in msg, msg)
 d = A.packages(); names = lambda f: [w["file"].split("-")[0].lower() for w in d[f]["wheels"]]
 check("Paketliste ist vollständig", all(len(w["sha256"]) == 64 and w["size"] > 0 and w["url"].startswith("https://") for f in d.values() for w in f["wheels"]+[f["python"]]) and all({"torch", "audio_separator", "imageio_ffmpeg", "onnxruntime", "numpy"} <= set(names(f)) for f in d))
 check("Jedes Paket nur einmal", all(len(set(names(f))) == len(names(f)) for f in d))
+# --- older PyTorch (Macs with an Intel processor): the missing module is added once, a newer PyTorch stays as it is
+site = os.path.join(mc.USER_DIR, "site"); nn = os.path.join(site, "torch", "nn"); os.makedirs(nn)
+first = A._older_torch(site); mod = os.path.join(nn, "attention.py"); compile(open(mod, encoding="utf-8").read(), mod, "exec"); second = A._older_torch(site)
+os.remove(mod); os.makedirs(os.path.join(nn, "attention")); check("Ältere PyTorch-Fassung wird ergänzt", first and not second and not A._older_torch(site) and not os.path.exists(mod))
 # --- too little space; nothing half-installed counts as installed
 use = A.shutil.disk_usage; A.shutil.disk_usage = lambda p: collections.namedtuple("U", "total used free")(10, 9, 10**8)
 try: A.install(log=quiet, flavor="win-cpu"); msg = ""

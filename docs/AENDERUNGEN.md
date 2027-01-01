@@ -1,5 +1,13 @@
 # Änderungen
 
+## 1.2.1 (Januar 2027)
+
+- **KI-Trennung zum Nachladen in jedem Paket:** Bisher brachten sie nur die Installationsskripte für Linux und Macs mit Apple Silicon mit, unter Windows ging es nur über den Quelltext. Jetzt lädt Mixsmith sie selbst: über ein Häkchen im Windows-Setup, beim ersten Start, unter Einstellungen oder wenn eine Funktion sie braucht. Kommandozeile: `--install-ai` und `--remove-ai`.
+- Mixsmith wählt die Fassung passend zum Rechner (NVIDIA-Grafikkarte, Prozessor, Apple Silicon, Intel-Mac), lädt nur Dateien mit fester Prüfsumme und setzt nach einem Abbruch an derselben Stelle fort. Python und `ffmpeg` bringt die KI-Trennung selbst mit.
+- **Neu auf Macs mit Intel-Prozessor:** Auch dort gibt es die KI-Trennung.
+- Schaltflächen, die die KI-Trennung brauchen, sind nicht mehr gesperrt, sondern bieten das Laden an.
+- Die Installationsskripte für Linux und macOS laden die KI auf demselben Weg.
+
 ## 1.2.0 (Januar 2027)
 
 ### Neu: „nur“ und „ohne“ für jede Spur

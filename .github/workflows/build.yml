@@ -108,6 +108,16 @@ jobs:
             macOS) EXE=dist_setup/Mixsmith.app/Contents/MacOS/Mixsmith ;;
           esac
           python tests/ai_package.py "$EXE"
+      - name: Install script with the AI part (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          python packaging/make_unix_packages.py
+          export XDG_DATA_HOME="$RUNNER_TEMP/daten"; mkdir -p "$XDG_DATA_HOME"
+          tar xzf "installer/Mixsmith-$VER-Linux.tar.gz" -C "$RUNNER_TEMP"
+          bash "$RUNNER_TEMP/Mixsmith-$VER-Linux/install.sh" --ki
+          python -c "import numpy as np, soundfile as sf; sf.write('probe.wav', 0.2*np.random.default_rng(1).standard_normal((44100*4, 2)), 44100)"
+          "$HOME/.local/bin/mixsmith" --extract-stems --model htdemucs_6s --out skript probe.wav
+          test "$(ls skript/probe | wc -l)" = 6
       - uses: actions/upload-artifact@v4
         with:
           name: Mixsmith-${{ matrix.name }}
@@ -115,10 +125,21 @@ jobs:
             Mixsmith-*.exe
             Mixsmith-*.dmg
             Mixsmith-*.AppImage
-      - name: Release
-        if: startsWith(github.ref, 'refs/tags/')
-        uses: softprops/action-gh-release@v2
+
+  # only when all four systems passed, so that a release is never incomplete
+  release:
+    needs: build
+    if: startsWith(github.ref, 'refs/tags/')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
         with:
+          merge-multiple: true
+      - uses: softprops/action-gh-release@v2
+        with:
+          fail_on_unmatched_files: true
           files: |
             Mixsmith-*.exe
             Mixsmith-*.dmg

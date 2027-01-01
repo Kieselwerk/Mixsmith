@@ -20,6 +20,21 @@ class UniformQuantizer(DiffQuantizer): pass
 def restore_quantized_state(*a, **k): raise RuntimeError("diffq is not installed")
 '''
 
+# PyTorch 2.2 is the last version for Macs with an Intel processor. The RoFormer models need two things that came later; on a processor both have no effect
+ATTENTION = '''"""Stand-in for torch.nn.attention, written by Mixsmith (PyTorch has it from version 2.3 on)."""
+import contextlib, enum, torch
+class SDPBackend(enum.Enum): ERROR = -1; MATH = 0; FLASH_ATTENTION = 1; EFFICIENT_ATTENTION = 2; CUDNN_ATTENTION = 3
+def sdpa_kernel(*a, **k): return contextlib.nullcontext()
+if not hasattr(torch.compiler, "is_compiling"): torch.compiler.is_compiling = lambda: False
+'''
+
+def _older_torch(site):
+    """Adds what the separation expects from a newer PyTorch. Does nothing when it is already there."""
+    nn = os.path.join(site, "torch", "nn")
+    if not os.path.isdir(nn) or os.path.exists(os.path.join(nn, "attention")) or os.path.exists(os.path.join(nn, "attention.py")): return False
+    with open(os.path.join(nn, "attention.py"), "w", encoding="utf-8") as fh: fh.write(ATTENTION)
+    return True
+
 def packages():
     p = mc.res_path("ai_packages.json")
     if not p: raise RuntimeError("Die Datei ai_packages.json fehlt. Bitte Mixsmith neu installieren.")
@@ -127,16 +142,6 @@ def _run(cmd, cancel, what):
 def _python():
     return os.path.join(mc.AI_DIR, "python", "python.exe") if WIN else os.path.join(mc.AI_DIR, "python", "bin", "python3")
 
-def _runtime_libraries():
-    """Windows: PyTorch needs the Visual C++ runtime, which is not on every computer. The program has it on board (with Qt): copy it next to the Python of the AI part."""
-    if not WIN: return
-    try: import PySide6; src = [os.path.dirname(PySide6.__file__)]
-    except Exception: src = []
-    for d in [os.path.join(mc.RES, "PySide6"), mc.RES, *src]:
-        for f in ("msvcp140.dll", "msvcp140_1.dll", "msvcp140_2.dll", "vcruntime140.dll", "vcruntime140_1.dll"):
-            a, b = os.path.join(d, f), os.path.join(mc.AI_DIR, "python", f)
-            if os.path.exists(a) and not os.path.exists(b): shutil.copyfile(a, b)
-
 def _remove(path):
     for i in range(5):
         shutil.rmtree(path, ignore_errors=True)
@@ -185,15 +190,22 @@ def install(log=print, progress=None, cancel=None, flavor=None):
             name = next(n for n in zf.namelist() if n.startswith("imageio_ffmpeg/binaries/ffmpeg-"))
             with zf.open(name) as a, open(exe, "wb") as b: shutil.copyfileobj(a, b, 1 << 20)
         os.chmod(exe, 0o755)
+        vc = [w for w in wheels if os.path.basename(w).startswith("msvc_runtime")]          # Windows: PyTorch needs the Visual C++ runtime, which is not on every computer. Only the files of Microsoft are taken
+        for w in vc:
+            with zipfile.ZipFile(w) as zf:
+                for n in zf.namelist():
+                    a = n.split("/"); t = os.path.join(py_dir, a[-1])
+                    if len(a) == 3 and a[1] == "data" and a[2].endswith(".dll") and not os.path.exists(t):
+                        with open(t, "wb") as b: b.write(zf.read(n))
         pip = [_python(), "-I", "-m", "pip", "install", "--no-index", "--no-deps", "--no-cache-dir", "--disable-pip-version-check", "--no-warn-script-location", "--root-user-action=ignore"]
         fail = "Die KI-Trennung ließ sich nicht einrichten."
-        _run(pip+[w for w in wheels if w not in (ff, big)], cancel, fail); progress(0.93)
+        _run(pip+[w for w in wheels if w not in (ff, big, *vc)], cancel, fail); progress(0.93)
         log("PyTorch wird eingerichtet …"); _run(pip+[big], cancel, fail); progress(0.97)
         site = _run([_python(), "-I", "-c", "import sysconfig; print(sysconfig.get_path('purelib'))"], cancel, fail).strip().splitlines()[-1]
         with open(os.path.join(site, "diffq.py"), "w", encoding="utf-8") as fh: fh.write(DIFFQ)
-        _runtime_libraries(); log("Wird geprüft …")
+        _older_torch(site); log("Wird geprüft …")
         out = _run([_python(), "-I", "-c", "import torch, audio_separator.separator.separator as s, audio_separator.separator.architectures.mdxc_separator, audio_separator.separator.architectures.demucs_separator, "
-                    "audio_separator.separator.architectures.vr_separator; print('TORCH', torch.__version__, torch.cuda.is_available())"], cancel, "Die KI-Trennung startet nicht.")
+                    "audio_separator.separator.architectures.vr_separator, audio_separator.separator.uvr_lib_v5.roformer.bs_roformer; print('TORCH', torch.__version__, torch.cuda.is_available())"], cancel, "Die KI-Trennung startet nicht.")
         found = out.rsplit("TORCH", 1)[1].split()
         if "cu12" in flavor and found[1] != "True": log("Die Grafikkarte lässt sich nicht ansprechen, die Trennung rechnet auf dem Prozessor.")
         mc.write_json(ready, dict(recipe=AI_RECIPE, flavor=flavor, torch=found[0], gpu=found[1] == "True", version=mc.APP_VERSION)); mc.ai_info(refresh=True)
@@ -202,7 +214,7 @@ def install(log=print, progress=None, cancel=None, flavor=None):
 
 def plan_disk(flavor, size):
     """Space that the unpacked files need (measured: see plan)."""
-    return int(size*(1.9 if "cu12" in flavor else 4.0))
+    return int(size*(1.82 if "cu12" in flavor else 4.0))
 
 def remove():
     """Deletes the downloaded AI part. Models, profiles and settings stay."""

@@ -95,6 +95,7 @@ Mastering, Spur-Angleich und Stems wie bisher: `--profile`, `--learn`, `--learn-
 ## Dateien
 
 - Prüfungen: `tests/` (`python tests/run.py`).
+- KI-Trennung: `ai_setup.py` lädt auf Wunsch ein eigenes Python (3.12) mit PyTorch, audio-separator und ffmpeg in den Benutzerordner (Windows: `%LOCALAPPDATA%\Mixsmith\ki`, sonst Unterordner `ki` der Benutzerdaten). `ai_packages.json` legt für jedes System die Dateien mit Adresse, SHA-256 und Größe fest, `packaging/make_ai_packages.py` erzeugt sie. Die Trennung läuft als eigener Prozess mit diesem Python, der dafür nur `audio_core.py` braucht.
 - Quelltext: `audio_core.py` (Messung, Mastering-Kette, Spur-Angleich, KI-Trennung, Effektanalyse), `mix_core.py` (Mix-Profile, Mischpult, Referenz-Mix), `mixsmith_gui.py` (Oberfläche), `mixsmith.py` (Start, Kommandozeile, Trennungs-Worker), `make_logo.py`, `build.py`.
 - Benutzerdaten: `%APPDATA%\Mixsmith` (Windows), `~/.local/share/Mixsmith` (Linux), `~/Library/Application Support/Mixsmith` (macOS) – Mastering-, Instrument- und Mix-Profile (`mix_profiles`), Einstellungen, Zwischenspeicher, Modell-Downloads.
 
@@ -121,7 +122,7 @@ pip install -r requirements.txt
 ```bash
 python build.py light full
 ```
-`light` → `Mixsmith.exe` (ohne KI), `full` → Setup mit KI (PyInstaller + Inno Setup 6, 15–25 min), `msi` → MSI ohne KI. Linux/macOS: `python packaging/make_unix_packages.py`.
+`setup` → Windows-Setup (Standard), `light` → `Mixsmith.exe` (portabel), `msi` → MSI; alle drei laden die KI-Trennung auf Wunsch nach. `full` → Setup, das sie schon enthält (rund 3 GB, 15–25 min). Linux/macOS: `python packaging/make_unix_packages.py`.
 
 ## Grenzen
 

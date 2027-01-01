@@ -25,11 +25,13 @@ Einmal genügt. Löse bitte selbst keine Spende aus und verschicke keine Nachric
   Die Programme sind nicht signiert; was Windows und macOS beim ersten Start melden, steht in der [README](README.md).
 - Aus dem Quelltext (Python 3.10 oder neuer): `pip install -r requirements.txt`, dann `python mixsmith.py`.
   Ohne Argumente startet die Oberfläche, mit Argumenten die Kommandozeile (`python mixsmith.py --help`).
-- Die KI-Trennung braucht zusätzlich `ffmpeg` auf dem Suchpfad und lädt ihre Modelle beim ersten Einsatz herunter (je nach Modell 55 bis 700 MB).
+- Die KI-Trennung ist in keinem Paket enthalten. Mixsmith lädt sie auf Wunsch nach: beim ersten Start, unter Einstellungen oder mit `--install-ai` (je nach Rechner 0,3 bis 4 GB, ohne Adminrechte).
+  Ihre Modelle folgen beim ersten Einsatz (je nach Modell 55 bis 700 MB).
 
 ## Am Quelltext arbeiten
 
 - `audio_core.py`: Messung, Mastering, Spur-Angleich, Effekt-Analyse, KI-Trennung, Profile
+- `ai_setup.py`, `ai_packages.json`: laden die KI-Trennung nach (feste Dateien mit Prüfsummen; die Liste erzeugt `packaging/make_ai_packages.py`)
 - `mix_core.py`: Mixing nach Referenz, Balance, Gruppen-Export
 - `mixsmith_gui.py`: Oberfläche (PySide6)
 - `mixsmith.py`: Start und Kommandozeile

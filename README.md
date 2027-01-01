@@ -13,7 +13,7 @@
   <a href="https://kieselwerk.itch.io/mixsmith"><img alt="Download auf itch.io" src="https://img.shields.io/badge/Download-itch.io-256C70?style=flat-square"></a>
   <a href="https://www.paypal.com/donate/?business=kay%40kieselwerk.com&no_recurring=0&item_name=Spende+f%C3%BCr+Mixsmith&currency_code=EUR"><img alt="Spenden per PayPal" src="https://img.shields.io/badge/Spenden-PayPal-B5793A?style=flat-square"></a>
   <a href="LICENSE"><img alt="Lizenz GPLv3" src="https://img.shields.io/badge/Lizenz-GPLv3-1F2422?style=flat-square"></a>
-  <img alt="Version 1.2.0" src="https://img.shields.io/badge/Version-1.2.0-A8A196?style=flat-square">
+  <img alt="Version 1.2.1" src="https://img.shields.io/badge/Version-1.2.1-A8A196?style=flat-square">
   <img alt="Windows, Linux, macOS" src="https://img.shields.io/badge/Plattform-Windows%20%C2%B7%20Linux%20%C2%B7%20macOS-A8A196?style=flat-square">
 </p>
 
@@ -32,6 +32,11 @@ Mixsmith misst Referenzsongs Spur für Spur und überträgt Balance, Klang, Dyna
 | **Spur-Angleich** | Eine rohe Instrumentenspur klingt wie das Instrument aus Referenzsongs. |
 | **Stems extrahieren** | Songs per KI in Einzelspuren zerlegen: BS-RoFormer, Demucs, Gesang/Instrumental und DrumSep. Auf Wunsch auch der ganze Song ohne eine Spur, z. B. ohne Gitarre zum Mitspielen, und mehrere Spuren zusammen in einer Datei. |
 | **Tutorial** | Zweieinhalb Minuten Video, in dem das Maskottchen Mixi die wichtigsten Funktionen zeigt. |
+
+### Neu in 1.2.1
+
+- **KI-Trennung auf Wunsch in jedem Paket:** Mixsmith lädt sie selbst herunter und richtet sie ein, auf Windows, Linux und macOS. Beim Windows-Setup genügt ein Häkchen, sonst fragt das Programm beim ersten Start oder wenn eine Funktion sie braucht. Adminrechte, Python oder ffmpeg sind dafür nicht nötig.
+- **Auch auf Macs mit Intel-Prozessor** gibt es die KI-Trennung jetzt.
 
 ### Neu in 1.2.0
 
@@ -60,45 +65,40 @@ Mixsmith misst Referenzsongs Spur für Spur und überträgt Balance, Klang, Dyna
 
 Mixsmith ist kostenlos. Wer die Entwicklung unterstützen möchte, kann beim Download auf [itch.io](https://kieselwerk.itch.io/mixsmith) etwas geben.
 
-| Paket | KI-Trennung | Installieren |
-|---|---|---|
-| **Windows** (`Mixsmith-1.2.0-Windows-Setup.exe`) | nicht dabei, [später nachrüstbar](#ki-trennung-nachrüsten) | Setup öffnen |
-| **macOS** (`…-macOS-AppleSilicon.dmg`, `…-macOS-Intel.dmg`) | nicht dabei, auf Apple Silicon [später nachrüstbar](#ki-trennung-nachrüsten) | öffnen, Mixsmith in „Programme“ ziehen |
-| **Linux** (`…-Linux-x86_64.AppImage`) | nicht dabei, [später nachrüstbar](#ki-trennung-nachrüsten) | ausführbar machen und starten |
-| **macOS mit KI** (`Mixsmith-1.2.0-macOS.zip`) | auf Wunsch, nur Apple Silicon | „Mixsmith installieren.command“ öffnen, braucht Python 3.10 oder neuer |
-| **Linux mit KI** (`Mixsmith-1.2.0-Linux.tar.gz`) | auf Wunsch | `./install.sh --ki`, braucht Python 3.10 oder neuer |
-| **Quelltext** (`Mixsmith-1.2.0-Quelltext.zip`) | nicht dabei, [später nachrüstbar](#ki-trennung-nachrüsten) | siehe „Selbst starten und bauen“ |
+| Paket | Installieren |
+|---|---|
+| **Windows** (`Mixsmith-1.2.1-Windows-Setup.exe`) | Setup öffnen, Adminrechte sind nicht nötig |
+| **macOS** (`…-macOS-AppleSilicon.dmg`, `…-macOS-Intel.dmg`) | öffnen, Mixsmith in „Programme“ ziehen |
+| **Linux** (`…-Linux-x86_64.AppImage`) | ausführbar machen und starten |
+| **Installationsskript für Linux** (`Mixsmith-1.2.1-Linux.tar.gz`) | entpacken, `./install.sh` ausführen (mit `--ki` gleich samt KI), braucht Python 3.10 oder neuer |
+| **Installationsskript für macOS** (`Mixsmith-1.2.1-macOS.zip`) | „Mixsmith installieren.command“ öffnen, braucht Python 3.10 oder neuer |
+| **Quelltext** (`Mixsmith-1.2.1-Quelltext.zip`) | siehe „Selbst starten und bauen“ |
+
+Die KI-Trennung ist in keinem Paket enthalten, damit die Downloads klein bleiben. Mixsmith lädt sie auf Wunsch nach, in jedem Paket gleich.
 
 ### KI-Trennung
 
 **Ohne** KI-Trennung gehen: Einzelspuren mischen, Mastering (auch das Anlernen von Mastering-Profilen) und der Spur-Angleich mit Spuren als Referenz.
 **Nur mit** KI-Trennung gehen: Mix-Profile aus Songs anlernen, fertige Songs zerlegen oder als Rohmix neu mischen, die Stem-Balance beim Mastering.
 
-Die KI-Software (PyTorch und audio-separator, etwa 3 GB) fehlt in den Paketen ohne KI, damit der Download klein bleibt. Sie lässt sich jederzeit kostenlos nachladen, siehe nächster Abschnitt. Die KI-Modelle lädt Mixsmith beim ersten Einsatz einmalig aus den Quellen ihrer Autoren herunter. Danach läuft alles offline. Auf Macs mit Intel-Prozessor gibt es keine KI-Trennung, weil PyTorch dafür nicht mehr erscheint. Ein Mix-Profil, das auf einem anderen Rechner entstanden ist, funktioniert auch ohne KI: Die Datei in den Profilordner kopieren (Mixing → Mix-Referenz → „…“ → Profilordner öffnen).
+#### KI-Trennung laden
 
-#### KI-Trennung nachrüsten
+- **Im Windows-Setup:** das Häkchen „KI-Trennung nach der Installation laden“ gesetzt lassen.
+- **Im Programm:** beim ersten Start „Jetzt laden“ wählen, oder später unter **Einstellungen → KI-Trennung laden**. Wer eine Funktion benutzt, die sie braucht, wird ebenfalls gefragt.
+- **In der Kommandozeile:** `--install-ai` lädt sie, `--remove-ai` entfernt sie.
 
-Profile und Einstellungen bleiben dabei erhalten, beide Fassungen nutzen dieselben Ordner.
+Mixsmith sucht die passende Fassung selbst aus:
 
-**Linux:** das Paket „Linux mit KI“ von [itch.io](https://kieselwerk.itch.io/mixsmith) laden, entpacken und `./install.sh --ki` ausführen.
+| Rechner | Download | belegt danach etwa |
+|---|---|---|
+| Windows oder Linux mit NVIDIA-Grafikkarte (Treiber ab 528) | 2,8 bis 4,2 GB | 5 bis 8 GB |
+| Windows oder Linux ohne NVIDIA-Grafikkarte | 0,3 bis 0,4 GB | 1,2 bis 1,6 GB |
+| Mac mit Apple Silicon (ab macOS 14) | 0,3 GB | 1,2 GB |
+| Mac mit Intel-Prozessor (ab macOS 13) | 0,4 GB | 1,4 GB |
 
-**macOS mit Apple Silicon:** das Paket „macOS mit KI“ laden, „Mixsmith installieren.command“ öffnen und die Frage nach der KI-Trennung mit „Ja“ beantworten.
+Alles landet in einem eigenen Ordner im Benutzerkonto, am System ändert sich nichts. Jede Datei wird mit einer festen Prüfsumme verglichen. Bricht das Laden ab, geht es beim nächsten Mal an derselben Stelle weiter. Unter **Einstellungen → KI-Trennung entfernen** wird der Platz wieder frei; die Deinstallation unter Windows räumt den Ordner mit auf.
 
-**Windows:** Das Setup selbst kann die KI nicht nachladen. Mit KI läuft Mixsmith hier aus dem Quelltext:
-
-1. [Python 3.13](https://www.python.org/downloads/) installieren (damit geprüft, mindestens 3.10) und dabei „Add python.exe to PATH“ ankreuzen.
-2. `Mixsmith-1.2.0-Quelltext.zip` von [itch.io](https://kieselwerk.itch.io/mixsmith) laden, entpacken und in diesem Ordner ein Terminal öffnen.
-3. Diese Befehle nacheinander ausführen:
-
-   ```
-   winget install Gyan.FFmpeg
-   pip install -r requirements.txt
-   pip install torch torchvision torchaudio --index-url https://download.pytorch.org/whl/cu126
-   pip install "audio-separator[gpu]"
-   ```
-
-   Ohne NVIDIA-Grafikkarte entfällt die dritte Zeile, und in der vierten steht `[cpu]` statt `[gpu]`. Für Karten der Reihe RTX 50 in der dritten Zeile `cu128` statt `cu126` schreiben.
-4. Ein neues Terminal in dem Ordner öffnen und Mixsmith mit `python mixsmith.py` starten.
+Die KI-Modelle (je 55 bis 700 MB) lädt Mixsmith beim ersten Einsatz einmalig aus den Quellen ihrer Autoren. Danach läuft alles offline. Ein Mix-Profil, das auf einem anderen Rechner entstanden ist, funktioniert auch ohne KI: Die Datei in den Profilordner kopieren (Mixing → Mix-Referenz → „…“ → Profilordner öffnen).
 
 ### Warum warnen Windows und macOS beim ersten Start?
 
@@ -118,7 +118,7 @@ Mixsmith is applying for free code signing for Windows, provided by [SignPath.io
 
 - Committer, reviewer and approver: [Kay Seufferheld](https://github.com/KaySeufferheld)
 - Only installers that GitHub Actions builds from this repository are signed. Every release is approved by hand.
-- Privacy: This program will not transfer any information to other networked systems unless specifically requested by the user or the person installing or operating it. Audio files stay on the computer. AI separation downloads its models on first use from the sources of their authors, see [LIZENZEN.md](LIZENZEN.md).
+- Privacy: This program will not transfer any information to other networked systems unless specifically requested by the user or the person installing or operating it. Audio files stay on the computer. The AI separation is downloaded only when the user asks for it (from PyPI, pytorch.org and GitHub), its models on first use from the sources of their authors, see [LIZENZEN.md](LIZENZEN.md).
 
 ### Unterstützen
 
@@ -131,7 +131,7 @@ Mixsmith ist kostenlos. Wer die Entwicklung und die Signaturen unterstützen mö
 | Betriebssystem | Windows 10 (64 Bit), Ubuntu 22.04, macOS 12 | Windows 11, macOS 14 mit Apple Silicon |
 | Prozessor | x64 mit AVX2 oder Apple M1, 4 Kerne | 8 Kerne |
 | Arbeitsspeicher | 8 GB, etwa für 10 Stereospuren zu 4 Minuten | 16 GB, etwa für 30 Stereospuren |
-| Speicherplatz | 8 GB frei | SSD mit 8 GB frei |
+| Speicherplatz | 8 GB frei | SSD mit 15 GB frei |
 | Grafikkarte | nicht nötig, die KI läuft dann auf dem Prozessor | NVIDIA ab 4 GB Grafikspeicher |
 
 Beim Mischen belegt Mixsmith rund 330 MB je Stereospur von 4 Minuten (gemessen: 20 Spuren, in der Spitze 6,6 GB).
@@ -145,17 +145,12 @@ pip install -r requirements.txt
 python mixsmith.py
 ```
 
-Für die KI-Trennung zusätzlich:
-
-1. `pip install "audio-separator[gpu]"` (NVIDIA) oder `pip install "audio-separator[cpu]"`. Unter Windows mit NVIDIA-Karte vorher PyTorch mit CUDA installieren, siehe [KI-Trennung nachrüsten](#ki-trennung-nachrüsten); sonst rechnet die Trennung auf dem Prozessor.
-2. `ffmpeg`: unter Windows `winget install Gyan.FFmpeg`, unter macOS `brew install ffmpeg`, unter Ubuntu `sudo apt install ffmpeg`. Alternativ `ffmpeg.exe` in den Unterordner `bin` legen.
-
-Fehlt eines davon, sagt Mixsmith beim Start einer Trennung, was fehlt.
+Die KI-Trennung lädt auch diese Fassung auf Wunsch: im Programm oder mit `python mixsmith.py --install-ai`. Sind `audio-separator`, PyTorch und `ffmpeg` schon im eigenen Python installiert, benutzt Mixsmith diese.
 
 ```bash
-python build.py setup      # Windows-Installer ohne KI (PyInstaller + Inno Setup 6)
-python build.py light      # Mixsmith.exe ohne KI, portabel
-python build.py full       # Windows-Setup mit KI (rund 3 GB); braucht models/ mit den KI-Modellen und bin/ffmpeg.exe
+python build.py setup      # Windows-Installer (PyInstaller + Inno Setup 6)
+python build.py light      # Mixsmith.exe, portabel
+python build.py full       # Windows-Setup, das die KI schon enthält (rund 3 GB); braucht models/ mit den KI-Modellen und bin/ffmpeg.exe
 python build.py source     # Quelltext-Zip
 python packaging/make_unix_packages.py   # Linux- und macOS-Pakete
 ```
