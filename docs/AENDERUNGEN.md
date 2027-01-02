@@ -1,7 +1,10 @@
 # Änderungen
 
-## Nächste Version
+## 1.2.4 (Januar 2027)
 
+- **Updates unter Windows:** Das Setup legt die neuen Programmdateien neben die alten und tauscht sie erst, wenn sie vollständig sind. Bisher löschte es die alten zuerst. Wer Mixsmith in dieser Zeit selbst startete, bekam eine Fehlermeldung, und das Update blieb hängen.
+- Das Fenster des Updates sagt, was geschieht: „Mixsmith wird aktualisiert“, mit der Version, danach startet Mixsmith von selbst. Ist Mixsmith dabei noch einmal offen, wartet das Setup 20 Sekunden und beendet es dann.
+- Bricht ein Update ab, startet die bisherige Version wieder.
 - Installationsskripte und Quelltext können sich nicht selbst aktualisieren. Bei ihnen führt der Knopf „Update“ jetzt zur neuesten Version auf GitHub statt zu itch.io, weil nicht jede Version auf itch.io erscheint.
 
 ## 1.2.3 (Januar 2027)

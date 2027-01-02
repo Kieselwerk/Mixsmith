@@ -4,7 +4,7 @@
 
 #define AppName "Mixsmith"
 #ifndef AppVersion
-  #define AppVersion "1.2.3"
+  #define AppVersion "1.2.4"
 #endif
 #define AppPublisher "Kieselwerk"
 #define AppExe "Mixsmith.exe"
@@ -70,18 +70,22 @@ Name: "ki"; Description: "KI-Trennung nach der Installation laden (kostenlos, 0,
 Name: "desktopicon"; Description: "Verknüpfung auf dem Desktop anlegen"; GroupDescription: "Zusätzliche Verknüpfungen:"
 
 [InstallDelete]
-; program files of older versions (profiles and settings live in %APPDATA%\Mixsmith and are kept)
-Type: filesandordirs; Name: "{app}\_internal"
+; left over from an installation that was broken off. The old program files stay until the new ones are complete, see SwapIn
+Type: filesandordirs; Name: "{app}\_internal.neu"
 Type: files; Name: "{app}\models\*.ckpt"
 Type: files; Name: "{app}\models\*.pth"
 
 [Files]
-Source: "{#Root}\dist_setup\Mixsmith\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
+; The program files are unpacked next to the old ones and take their place only when they are complete. Until then the old version
+; can still be started; before, whoever clicked Mixsmith during an update got an error message. Mixsmith.exe therefore comes last.
+Source: "{#Root}\dist_setup\Mixsmith\_internal\*"; DestDir: "{app}\_internal.neu"; Flags: ignoreversion recursesubdirs createallsubdirs
+Source: "{#Root}\dist_setup\Mixsmith\*"; Excludes: "\_internal,\{#AppExe}"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs skipifsourcedoesntexist
 Source: "{#Root}\profiles\*"; DestDir: "{app}\profiles"; Flags: ignoreversion recursesubdirs
 Source: "{#Root}\logo.ico"; DestDir: "{app}"; Flags: ignoreversion
 Source: "{#Root}\README.md"; DestDir: "{app}"; Flags: ignoreversion
 Source: "{#Root}\LICENSE"; DestDir: "{app}"; Flags: ignoreversion
 Source: "{#Root}\LIZENZEN.md"; DestDir: "{app}"; Flags: ignoreversion
+Source: "{#Root}\dist_setup\Mixsmith\{#AppExe}"; DestDir: "{app}"; Flags: ignoreversion; BeforeInstall: SwapIn
 
 [Icons]
 Name: "{autoprograms}\{#AppName}"; Filename: "{app}\{#AppExe}"; Comment: "Mischen und Mastern nach Referenzsongs"
@@ -99,11 +103,19 @@ Filename: "{app}\{#AppExe}"; Flags: nowait runasoriginaluser skipifnotsilent; Ch
 Type: filesandordirs; Name: "{localappdata}\Mixsmith\update"
 Type: filesandordirs; Name: "{localappdata}\Mixsmith\ki"
 Type: dirifempty; Name: "{localappdata}\Mixsmith"
+; the program files were unpacked under another name, so the uninstaller does not know them
+Type: filesandordirs; Name: "{app}\_internal"
+Type: filesandordirs; Name: "{app}\_internal.neu"
+Type: filesandordirs; Name: "{app}\_internal.alt"
+Type: dirifempty; Name: "{app}"
 
 [Code]
 { Kieselwerk colours (TColor is $00BBGGRR): sand #EFEBE4, petrol #256C70, graphite #1F2422, light petrol #BFD3D2 }
 const
   Sand = $00E4EBEF; Petrol = $00706C25; Graphit = $0022241F; PetrolHell = $00D2D3BF;
+
+var
+  Closed, Done: Boolean;
 
 { /UPDATE=<file>: started by Mixsmith itself. The file tells the program that it may close now; then wait until it is gone. }
 function IsUpdate: Boolean;
@@ -111,25 +123,101 @@ begin
   Result := ExpandConstant('{param:UPDATE|}') <> '';
 end;
 
+{ Nobody is running this program file? }
+function IsFree(Exe: String): Boolean;
+var
+  S: TFileStream;
+begin
+  Result := True;
+  if not FileExists(Exe) then Exit;
+  try
+    S := TFileStream.Create(Exe, fmOpenReadWrite or fmShareExclusive);
+    S.Free;
+  except
+    Result := False;
+  end;
+end;
+
 function PrepareToInstall(var NeedsRestart: Boolean): String;
 var
-  I: Integer; Exe: String; S: TFileStream;
+  I: Integer; Exe: String;
 begin
   Result := '';
   if not IsUpdate then Exit;
   SaveStringToFile(ExpandConstant('{param:UPDATE|}'), 'bereit', False);
   Exe := ExpandConstant('{app}\{#AppExe}');
   for I := 1 to 240 do begin
-    if not FileExists(Exe) then Exit;
-    try
-      S := TFileStream.Create(Exe, fmOpenReadWrite or fmShareExclusive);
-      S.Free;
-      Exit;
-    except
-      Sleep(250);
-    end;
+    Closed := IsFree(Exe);
+    if Closed then Exit;
+    Sleep(250);
   end;
   Result := 'Mixsmith ist noch geöffnet. Bitte schließe es und starte das Update noch einmal.';
+end;
+
+{ Ends Mixsmith if it was started again while the update was running. Only the copy in this folder. }
+procedure StopProgram;
+var
+  R: Integer; Exe: String;
+begin
+  Exe := ExpandConstant('{app}\{#AppExe}');
+  StringChangeEx(Exe, '''', '''''', True);
+  Exec(ExpandConstant('{sys}\WindowsPowerShell\v1.0\powershell.exe'), '-NoProfile -NonInteractive -Command "Get-Process | Where-Object { $_.Path -eq ''' + Exe + ''' } | Stop-Process -Force"', '', SW_HIDE, ewWaitUntilTerminated, R);
+end;
+
+{ The new program files are complete: put them in the place of the old ones. Mixsmith.exe follows right after this. }
+procedure SwapIn;
+var
+  Dir, Exe: String; I: Integer;
+begin
+  Dir := ExpandConstant('{app}\_internal');
+  Exe := ExpandConstant('{app}\{#AppExe}');
+  if not DirExists(Dir + '.neu') then Exit;
+  I := 0;
+  repeat
+    { Windows renames the folder of a running program without complaint, so look at Mixsmith.exe first }
+    if IsFree(Exe) then begin
+      DelTree(Dir + '.alt', True, True, True);
+      if not DirExists(Dir) or RenameFile(Dir, Dir + '.alt') then begin
+        if (not FileExists(Exe) or DeleteFile(Exe)) and RenameFile(Dir + '.neu', Dir) then Exit;
+        if DirExists(Dir + '.alt') then RenameFile(Dir + '.alt', Dir);
+      end;
+    end;
+    Sleep(250);
+    I := I + 1;
+    { still open: an update waits 20 seconds, then it ends the program; otherwise ask }
+    if IsUpdate then begin
+      if I mod 80 = 0 then StopProgram;
+    end else if I mod 20 = 0 then
+      if MsgBox('Mixsmith ist noch geöffnet. Bitte schließe es und klicke dann auf „Wiederholen“.', mbError, MB_RETRYCANCEL) = IDCANCEL then Abort;
+  until I > 2400;
+  RaiseException('Die neuen Programmdateien ließen sich nicht einsetzen. Bitte starte den Computer neu und dann dieses Setup noch einmal.');
+end;
+
+procedure CurStepChanged(CurStep: TSetupStep);
+begin
+  if CurStep = ssPostInstall then begin
+    Done := True;
+    DelTree(ExpandConstant('{app}\_internal.alt'), True, True, True);
+  end;
+end;
+
+{ An update says what it does; the setup shows nothing but this page. }
+procedure CurPageChanged(CurPageID: Integer);
+begin
+  if not IsUpdate then Exit;
+  WizardForm.Caption := 'Mixsmith wird aktualisiert';
+  WizardForm.PageNameLabel.Caption := 'Mixsmith wird aktualisiert';
+  WizardForm.PageDescriptionLabel.Caption := 'Version {#AppVersion} wird installiert. Danach startet Mixsmith von selbst.';
+end;
+
+{ Broken off: the old version is still complete, so start it again. }
+procedure DeinitializeSetup;
+var
+  R: Integer; Exe: String;
+begin
+  if Done or not Closed then Exit;
+  Exe := ExpandConstant('{app}\{#AppExe}');
+  if FileExists(Exe) then ExecAsOriginalUser(Exe, '', '', SW_SHOWNORMAL, ewNoWait, R);
 end;
 
 procedure InitializeWizard;

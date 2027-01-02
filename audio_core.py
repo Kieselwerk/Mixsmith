@@ -29,7 +29,7 @@ except Exception:
     def njit(f): return f
 
 APP_NAME = "Mixsmith"
-APP_VERSION = "1.2.3"
+APP_VERSION = "1.2.4"
 FROZEN = getattr(sys, "frozen", False)
 HERE = os.path.dirname(os.path.abspath(sys.executable if FROZEN else __file__))
 RES = getattr(sys, "_MEIPASS", HERE)                      # bundled resources (PyInstaller onefile) or program folder
