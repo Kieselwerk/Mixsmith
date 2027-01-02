@@ -7,6 +7,7 @@
 - **Neu auf Macs mit Intel-Prozessor:** Auch dort gibt es die KI-Trennung.
 - Schaltflächen, die die KI-Trennung brauchen, sind nicht mehr gesperrt, sondern bieten das Laden an.
 - Die Installationsskripte für Linux und macOS laden die KI auf demselben Weg.
+- Installationsskript für macOS: Auf Intel-Macs mit Python 3.14 brach es ab, weil es ein benötigtes Paket dafür nicht gibt. Jetzt sucht es dort Python 3.10 bis 3.13.
 
 ## 1.2.0 (Januar 2027)
 

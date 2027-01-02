@@ -118,6 +118,17 @@ jobs:
           python -c "import numpy as np, soundfile as sf; sf.write('probe.wav', 0.2*np.random.default_rng(1).standard_normal((44100*4, 2)), 44100)"
           "$HOME/.local/bin/mixsmith" --extract-stems --model htdemucs_6s --out skript probe.wav
           test "$(ls skript/probe | wc -l)" = 6
+      - name: Install script with the AI part (macOS)
+        if: runner.os == 'macOS'
+        run: |
+          python packaging/make_unix_packages.py
+          mkdir -p "$RUNNER_TEMP/b"; ditto -x -k "installer/Mixsmith-$VER-macOS.zip" "$RUNNER_TEMP"
+          printf '#!/bin/bash\ncase "$*" in *"button returned"*) echo Ja;; esac\n' > "$RUNNER_TEMP/b/osascript"   # answers the question of the script
+          chmod +x "$RUNNER_TEMP/b/osascript"; export PATH="$RUNNER_TEMP/b:$PATH"
+          "$RUNNER_TEMP/Mixsmith-$VER-macOS/Mixsmith installieren.command"
+          python -c "import numpy as np, soundfile as sf; sf.write('probe.wav', 0.2*np.random.default_rng(1).standard_normal((44100*4, 2)), 44100)"
+          "$HOME/Applications/Mixsmith.app/Contents/MacOS/Mixsmith" --extract-stems --model htdemucs_6s --out skript probe.wav
+          test "$(ls skript/probe | wc -l)" -eq 6
       - uses: actions/upload-artifact@v4
         with:
           name: Mixsmith-${{ matrix.name }}

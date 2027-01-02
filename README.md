@@ -71,7 +71,7 @@ Mixsmith ist kostenlos. Wer die Entwicklung unterstützen möchte, kann beim Dow
 | **macOS** (`…-macOS-AppleSilicon.dmg`, `…-macOS-Intel.dmg`) | öffnen, Mixsmith in „Programme“ ziehen |
 | **Linux** (`…-Linux-x86_64.AppImage`) | ausführbar machen und starten |
 | **Installationsskript für Linux** (`Mixsmith-1.2.1-Linux.tar.gz`) | entpacken, `./install.sh` ausführen (mit `--ki` gleich samt KI), braucht Python 3.10 oder neuer |
-| **Installationsskript für macOS** (`Mixsmith-1.2.1-macOS.zip`) | „Mixsmith installieren.command“ öffnen, braucht Python 3.10 oder neuer |
+| **Installationsskript für macOS** (`Mixsmith-1.2.1-macOS.zip`) | „Mixsmith installieren.command“ öffnen, braucht Python 3.10 oder neuer (auf Intel-Macs 3.10 bis 3.13) |
 | **Quelltext** (`Mixsmith-1.2.1-Quelltext.zip`) | siehe „Selbst starten und bauen“ |
 
 Die KI-Trennung ist in keinem Paket enthalten, damit die Downloads klein bleiben. Mixsmith lädt sie auf Wunsch nach, in jedem Paket gleich.

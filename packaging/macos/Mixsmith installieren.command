@@ -11,21 +11,33 @@ APP="$HOME/Applications/Mixsmith.app"
 say()  { printf '\033[1;36m==>\033[0m %s\n' "$*"; }
 fail() { printf '\033[1;31m!! \033[0m %s\n' "$*"; osascript -e "display alert \"Mixsmith\" message \"$*\"" >/dev/null 2>&1 || true; exit 1; }
 
+# Some packages exist for Macs with an Intel processor only up to Python 3.13; on Apple Silicon the newest Python is fine
+if [ "$(uname -m)" = "x86_64" ]; then
+  TRY="python3.13 python3.12 python3.11 python3.10"; CHECK="(3, 10) <= sys.version_info < (3, 14)"
+  NEED="Auf Macs mit Intel-Prozessor braucht dieses Skript Python 3.10 bis 3.13 (von python.org). Einfacher geht es mit der DMG-Datei für Intel, sie braucht kein Python."
+else
+  TRY=""; CHECK="sys.version_info >= (3, 10)"
+  NEED="Python 3.10 oder neuer fehlt. Bitte von python.org installieren (oder: brew install python) und das Skript erneut öffnen."
+fi
 PY=""
-for c in /opt/homebrew/bin/python3 /usr/local/bin/python3 /Library/Frameworks/Python.framework/Versions/Current/bin/python3 python3; do
-  if command -v "$c" >/dev/null 2>&1 && "$c" -c 'import sys; sys.exit(0 if sys.version_info >= (3, 10) else 1)' 2>/dev/null; then PY="$c"; break; fi
+for n in $TRY python3; do
+  for c in "/opt/homebrew/bin/$n" "/usr/local/bin/$n" "/Library/Frameworks/Python.framework/Versions/Current/bin/$n" "/Library/Frameworks/Python.framework/Versions/${n#python}/bin/$n" "$n"; do
+    if command -v "$c" >/dev/null 2>&1 && "$c" -c "import sys; sys.exit(0 if $CHECK else 1)" 2>/dev/null; then PY="$c"; break 2; fi
+  done
 done
-[ -n "$PY" ] || fail "Python 3.10 oder neuer fehlt. Bitte von python.org installieren (oder: brew install python) und das Skript erneut öffnen."
+[ -n "$PY" ] || fail "$NEED"
 
 KI=$(osascript -e 'button returned of (display dialog "KI-Stem-Trennung gleich mitinstallieren?\n\nSie ermöglicht Mixing nach Referenzsongs, das Zerlegen fertiger Songs, Stems extrahieren und die Stem-Balance (rund 0,3 GB Download). Später geht das auch im Programm unter Einstellungen." buttons {"Nein", "Ja"} default button "Ja" with title "Mixsmith '"$VER"'")' 2>/dev/null || echo "Nein")
 
 say "Mixsmith $VER installieren (Python: $("$PY" -V))"
 mkdir -p "$SUP"
 cp -R "$SRC/app/"* "$SUP/"
+# an environment from an earlier attempt with an unsuitable Python would fail again
+if [ -x "$SUP/venv/bin/python" ] && ! "$SUP/venv/bin/python" -c "import sys; sys.exit(0 if $CHECK else 1)" 2>/dev/null; then rm -rf "$SUP/venv"; fi
 [ -x "$SUP/venv/bin/python" ] || "$PY" -m venv "$SUP/venv"
 "$SUP/venv/bin/python" -m pip install --upgrade pip >/dev/null
 say "Pakete installieren (numpy, scipy, PySide6, …)"
-"$SUP/venv/bin/python" -m pip install -r "$SUP/requirements.txt" || fail "Die Pakete konnten nicht installiert werden. Besteht eine Internetverbindung? Danach das Skript erneut öffnen."
+"$SUP/venv/bin/python" -m pip install --prefer-binary --only-binary=numba,llvmlite -r "$SUP/requirements.txt" || fail "Die Pakete konnten nicht installiert werden. Besteht eine Internetverbindung? Danach das Skript erneut öffnen."
 say "App anlegen: $APP"
 rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
