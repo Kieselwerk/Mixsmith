@@ -33,6 +33,10 @@ check("Fertig geladen: Seiten wissen es", "Fertig" in d.state.text() and "nicht 
 shown = [k for k in st.mload if st.mload[k].isVisible()]; check("Jedes fehlende Modell hat einen Ladeknopf, Warnung steht dabei", set(shown) == {"bs_roformer_sw", "drumsep"} and not st.mwarn["drumsep"].isHidden() and st.mwarn["htdemucs_6s"].isHidden() and "B)" in label(st.mload["drumsep"]), str(shown))
 loads.clear(); BOX.clear(); ask = QMessageBox.question; QMessageBox.question = staticmethod(lambda *a, **k: (BOX.append(str(a[2])), QMessageBox.No)[1]); st.mload["drumsep"].click(); spin(); no = list(loads); QMessageBox.question = ask; st.mload["drumsep"].click(); wait(lambda: "drumsep" in here, 5); wait(lambda: not d.busy, 5)
 check("Ein Modell laden: Warnung, dann still im Hintergrund", not no and loads == [["drumsep"]] and len(BOX) == 2 and "eigene Gefahr" in BOX[0] and not d.isVisible() and "vorhanden" in st.mrows["drumsep"][1].text(), str(BOX))
+# a card that the AI cannot use: every place names it and the reason
+gpu_ = mc.gpu_info; mc.gpu_info = lambda refresh=False: dict(ok=False, name="NVIDIA GeForce GTX 1050 Ti with Max-Q Design", total_gb=4, free_gb=3, reason="der Treiber 472.12 ist zu alt (nötig: 528 oder neuer)"); se = win.pages["settings"]; size_ = win.size(); win.resize(1280, 720)
+win.update_chip(); win.go("settings"); se.refresh(); spin(0.1); t1 = se.gpu.text(); bad = cut_off(win); win.go("stems"); st.refresh_dev(); spin(0.1); t2 = st.dev.text(); bad += cut_off(win)
+check("Unbrauchbare Grafikkarte wird mit Grund genannt", all("GTX 1050" in t and "472.12" in t for t in (t1, t2)) and "entfernen und neu laden" not in t1 and "nicht nutzbar" in win.gpu_chip.text() and not bad, str((t1, t2, win.gpu_chip.text(), bad[:3]))); mc.gpu_info = gpu_; win.resize(size_); win.update_chip(); se.refresh(); st.refresh_dev()
 # what is saved: only what the chosen model delivers
 plan_ = mc.sep_plan; mc.sep_plan = lambda *a, **k: dict(model="htdemucs_6s", device="cpu", message="Test"); win.go("stems"); spin(0.05); wrong = []
 for k, (rb, _dl) in st.mrows.items():

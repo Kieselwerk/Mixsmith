@@ -54,6 +54,23 @@ keep_ = A.ram_gb, mc.gpu_info, mc.ai_info, mc.ai_built_in; info_ = dict(ok=True,
 big = lv(); info_ = dict(ok=False, name="", total_gb=0, free_gb=0); flavor_[0] = "win-cpu"; cpu_ = A.fits(); ram_[0] = 3.9; small = A.fits(); ram_[0] = 5.9; six = {k for k, v in A.fits().items() if v[0] == "no"}; ram_[0] = 7.8; eight = lv(); mc.FORCE_CPU = True; forced = A.fits(); mc.FORCE_CPU = False
 check("Jedes Modell hat seinen eigenen Speicherbedarf", six == {"htdemucs_ft"} and "etwa 5 GB" in small["drumsep"][1] and "etwa 6 GB" in small["htdemucs_6s"][1], str(six)); check("Warnungen passen zum Rechner", big == {"ok"} and cpu_["htdemucs_6s"][0] == "ok" and cpu_["bs_roformer_sw"][0] == "slow" and {v[0] for v in small.values()} == {"no"} and "4 GB vorhanden" in small["htdemucs_6s"][1] and "no" not in eight and "Nur CPU" in forced["bs_roformer_sw"][1], str((big, cpu_["bs_roformer_sw"], small["htdemucs_6s"], eight)))
 A.ram_gb, mc.gpu_info, mc.ai_info, mc.ai_built_in = keep_
+# --- graphics cards: nvidia-smi answers like drivers from different years
+def smi(*cards, cap=True, code=0):          # cards: (name, total, free, driver, capability)
+    def run(cmd, **k):
+        q = next(c for c in cmd if c.startswith("--query-gpu=")); ok = code == 0 and (cap or "compute_cap" not in q); n = 5 if "compute_cap" in q else 4
+        return collections.namedtuple("R", "returncode stdout stderr")(0 if ok else code or 2, "".join(", ".join(c[:n])+"\n" for c in cards) if ok else 'Field "compute_cap" is not a valid field to query.\n', "")
+    return run
+keep_ = mc.subprocess.run, mc._nvidia_smi, mc.ai_built_in, mc._nvidia_without_driver, A.platform, A.MAC, A.WIN, mc.sys; own_ = [False]; mc._nvidia_smi = lambda: "nvidia-smi"; mc.ai_built_in = lambda: own_[0]; mc._nvidia_without_driver = lambda: False
+A.platform = collections.namedtuple("P", "machine mac_ver")(lambda: "AMD64", lambda: ("", None, None)); A.MAC = False; A.WIN = True; mc.sys = type("Sys", (), dict(platform="win32", __getattr__=lambda s_, n: getattr(sys, n)))()
+def card(*c, **k): mc.subprocess.run = smi(*c, **k); g_ = mc.gpu_info(refresh=True); return g_["ok"], g_["name"], g_["reason"], A.choose(), mc.sep_plan("auto", refresh=False)["device"]
+new_ = ("NVIDIA GeForce RTX 3070", "8192", "7000", "560.94", "8.6"); r = card(new_); check("Karte: aktuell", r[:3] == (True, new_[0], "") and r[3][0] == "win-cu126" and r[4] == "gpu", str(r))
+r = card(("Quadro 600", "1024", "900", "391.35", ""), cap=False); check("Karte: alter Treiber ohne Angabe der Generation", r[0] is False and r[1] == "Quadro 600" and "391.35 ist zu alt" in r[2] and r[3][0] == "win-cpu" and "Quadro 600" in r[3][1] and r[4] == "cpu" and "Quadro 600" in mc.sep_plan("auto")["message"], str(r))
+r = card(("NVIDIA GeForce GT 710", "2048", "1900", "475.14", "3.5")); check("Karte: zu alte Generation", r[0] is False and r[2] == "die Karte ist zu alt" and r[3][0] == "win-cpu", str(r))
+r = card(("NVIDIA GeForce GTX 1060", "6144", "5800", "472.12", "6.1")); check("Karte: neu genug, Treiber zu alt", r[0] is False and "nötig: 528" in r[2] and r[3][0] == "win-cpu", str(r)); own_[0] = True; r = card(("NVIDIA GeForce GTX 1060", "6144", "5800", "472.12", "6.1")); own_[0] = False; check("Karte: eigenes PyTorch kommt mit älterem Treiber aus", r[0], str(r))
+r = card(("Quadro 600", "1024", "1000", "560.94", "2.1"), ("NVIDIA GeForce GTX 1060", "6144", "900", "560.94", "6.1")); check("Zwei Karten: die brauchbare zählt", r[0] and "1060" in r[1] and r[3][0] == "win-cu126", str(r))
+r = card(("NVIDIA GeForce RTX 4060", "8188", "[N/A]", "560.94", "8.9")); g_ = mc.gpu_info(); check("Karte: freier Speicher unbekannt", r[0] and g_["free_gb"] == g_["total_gb"] > 7, str(g_)); r = card(("Karte, neu", "[N/A]", "[N/A]", "560.94", "8.9")); r2 = card(("Karte", "[N/A]", "[N/A]", "560.94", "8.9")); check("Karte: Speicher unbekannt", not r[0] and not r2[0] and "Grafikspeicher" in r2[2] and r2[3][0] == "win-cpu" and "Grafikspeicher" in r2[3][1], str((r, r2)))
+r = card(code=9); mc._nvidia_without_driver = lambda: True; r2 = card(code=9); check("Karte ohne NVIDIA-Treiber", r[:3] == (False, "", "") and "keine NVIDIA" in r[3][1] and "Treiber fehlt" in r2[2] and "Treiber fehlt" in r2[3][1], str((r, r2)))
+mc.subprocess.run, mc._nvidia_smi, mc.ai_built_in, mc._nvidia_without_driver, A.platform, A.MAC, A.WIN, mc.sys = keep_; mc.gpu_info(refresh=True)
 # --- choice of the version
 A.platform = collections.namedtuple("P", "machine mac_ver")(lambda: "AMD64", lambda: ("", None, None)); A.MAC = False; mc.gpu_info = lambda refresh=False: dict(ok=True, name="Testkarte", total_gb=8, free_gb=8)
 def pick(nv, win=True): A.WIN = win; A._nvidia = lambda: nv; return A.choose()[0]

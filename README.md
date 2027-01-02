@@ -13,7 +13,7 @@
   <a href="https://kieselwerk.itch.io/mixsmith"><img alt="Download auf itch.io" src="https://img.shields.io/badge/Download-itch.io-256C70?style=flat-square"></a>
   <a href="https://www.paypal.com/donate/?business=kay%40kieselwerk.com&no_recurring=0&item_name=Spende+f%C3%BCr+Mixsmith&currency_code=EUR"><img alt="Spenden per PayPal" src="https://img.shields.io/badge/Spenden-PayPal-B5793A?style=flat-square"></a>
   <a href="LICENSE"><img alt="Lizenz GPLv3" src="https://img.shields.io/badge/Lizenz-GPLv3-1F2422?style=flat-square"></a>
-  <img alt="Version 1.2.2" src="https://img.shields.io/badge/Version-1.2.2-A8A196?style=flat-square">
+  <img alt="Version 1.2.3" src="https://img.shields.io/badge/Version-1.2.3-A8A196?style=flat-square">
   <img alt="Windows, Linux, macOS" src="https://img.shields.io/badge/Plattform-Windows%20%C2%B7%20Linux%20%C2%B7%20macOS-A8A196?style=flat-square">
 </p>
 
@@ -32,6 +32,10 @@ Mixsmith misst Referenzsongs Spur für Spur und überträgt Balance, Klang, Dyna
 | **Spur-Angleich** | Eine rohe Instrumentenspur klingt wie das Instrument aus Referenzsongs. |
 | **Stems extrahieren** | Songs per KI in Einzelspuren zerlegen: BS-RoFormer, Demucs, Gesang/Instrumental und DrumSep. Auf Wunsch auch der ganze Song ohne eine Spur, z. B. ohne Gitarre zum Mitspielen, und mehrere Spuren zusammen in einer Datei. |
 | **Tutorial** | Zweieinhalb Minuten Video, in dem das Maskottchen Mixi die wichtigsten Funktionen zeigt. |
+
+### Neu in 1.2.3
+
+- **Ältere NVIDIA-Karten:** Mixsmith erkennt sie und nennt den Grund, wenn die KI-Trennung sie nicht nutzen kann, zum Beispiel einen zu alten Treiber. Bisher hieß es nur, es gebe keine Grafikkarte, oder das Programm riet vergeblich zum erneuten Laden.
 
 ### Neu in 1.2.2
 
@@ -74,12 +78,12 @@ Mixsmith ist kostenlos. Wer die Entwicklung unterstützen möchte, kann beim Dow
 
 | Paket | Installieren |
 |---|---|
-| **Windows** (`Mixsmith-1.2.2-Windows-Setup.exe`) | Setup öffnen, Adminrechte sind nicht nötig |
+| **Windows** (`Mixsmith-1.2.3-Windows-Setup.exe`) | Setup öffnen, Adminrechte sind nicht nötig |
 | **macOS** (`…-macOS-AppleSilicon.dmg`, `…-macOS-Intel.dmg`) | öffnen, Mixsmith in „Programme“ ziehen |
 | **Linux** (`…-Linux-x86_64.AppImage`) | ausführbar machen und starten |
-| **Installationsskript für Linux** (`Mixsmith-1.2.2-Linux.tar.gz`) | entpacken, `./install.sh` ausführen (mit `--ki` gleich samt KI), braucht Python 3.10 oder neuer |
-| **Installationsskript für macOS** (`Mixsmith-1.2.2-macOS.zip`) | „Mixsmith installieren.command“ öffnen, braucht Python 3.10 oder neuer (auf Intel-Macs 3.10 bis 3.13) |
-| **Quelltext** (`Mixsmith-1.2.2-Quelltext.zip`) | siehe „Selbst starten und bauen“ |
+| **Installationsskript für Linux** (`Mixsmith-1.2.3-Linux.tar.gz`) | entpacken, `./install.sh` ausführen (mit `--ki` gleich samt KI), braucht Python 3.10 oder neuer |
+| **Installationsskript für macOS** (`Mixsmith-1.2.3-macOS.zip`) | „Mixsmith installieren.command“ öffnen, braucht Python 3.10 oder neuer (auf Intel-Macs 3.10 bis 3.13) |
+| **Quelltext** (`Mixsmith-1.2.3-Quelltext.zip`) | siehe „Selbst starten und bauen“ |
 
 Die KI-Trennung ist in keinem Paket enthalten, damit die Downloads klein bleiben. Mixsmith lädt sie auf Wunsch nach, in jedem Paket gleich.
 
@@ -112,6 +116,8 @@ Mixsmith sucht die passende Fassung selbst aus:
 | Windows oder Linux ohne NVIDIA-Grafikkarte | 0,3 bis 0,4 GB | 1,2 bis 1,6 GB |
 | Mac mit Apple Silicon (ab macOS 14) | 0,3 GB | 1,2 GB |
 | Mac mit Intel-Prozessor (ab macOS 13) | 0,4 GB | 1,4 GB |
+
+Die KI nutzt NVIDIA-Karten ab etwa GeForce GTX 900. Für ältere Karten gibt es keinen passenden Treiber mehr, etwa GeForce 400 bis 700 oder Quadro 600. Mixsmith nennt dann unter **Einstellungen** den Grund und rechnet auf dem Prozessor. Mixing, Mastering und Spur-Angleich brauchen keine Grafikkarte.
 
 Alles landet in einem eigenen Ordner im Benutzerkonto, am System ändert sich nichts. Jede Datei wird mit einer festen Prüfsumme verglichen. Bricht das Laden ab, geht es beim nächsten Mal an derselben Stelle weiter. Unter **Einstellungen → KI-Trennung entfernen** wird der Platz wieder frei; die Deinstallation unter Windows räumt den Ordner mit auf.
 

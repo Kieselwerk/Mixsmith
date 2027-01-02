@@ -14,7 +14,7 @@ Mastering-Kette je Titel:
 Stem-Trennung (audio-separator) läuft in einem eigenen Prozess; die Einstellungen werden nach freiem Grafikspeicher
 gestaffelt (fp16, kleinere Blöcke, kleineres Modell) und bei Speichermangel automatisch heruntergestuft, zuletzt CPU.
 """
-import os, sys, json, math, time, csv, re, hashlib, shutil, subprocess, threading
+import os, sys, json, math, time, csv, re, glob, hashlib, shutil, subprocess, threading
 import numpy as np
 import soundfile as sf
 from scipy import signal, interpolate, ndimage
@@ -29,7 +29,7 @@ except Exception:
     def njit(f): return f
 
 APP_NAME = "Mixsmith"
-APP_VERSION = "1.2.2"
+APP_VERSION = "1.2.3"
 FROZEN = getattr(sys, "frozen", False)
 HERE = os.path.dirname(os.path.abspath(sys.executable if FROZEN else __file__))
 RES = getattr(sys, "_MEIPASS", HERE)                      # bundled resources (PyInstaller onefile) or program folder
@@ -919,35 +919,74 @@ def model_present(key):
 
 FORCE_CPU = False        # Einstellung „nur CPU verwenden“
 VRAM_LIMIT_GB = None     # Einstellung „höchstens so viel Grafikspeicher belegen“ (None = frei verfügbarer Speicher)
+NVIDIA_MIN_DRIVER = 528  # the AI part that Mixsmith downloads (CUDA 12.6). The last drivers for old cards: Fermi (GeForce 400/500, Quadro 600) 391, Kepler (GeForce 600/700) 475
+NVIDIA_MIN_CAP = 5.0     # compute capability: Maxwell (about GeForce GTX 900) and newer
 _GPU_CACHE = {}
+def _nvidia_smi():
+    """Path of nvidia-smi. Windows drivers from before 2019 do not put it on the PATH."""
+    exe = shutil.which("nvidia-smi")
+    if exe or sys.platform != "win32": return exe
+    for base in (os.environ.get("ProgramW6432"), os.environ.get("ProgramFiles")):
+        p = os.path.join(base or "", "NVIDIA Corporation", "NVSMI", "nvidia-smi.exe")
+        if base and os.path.isfile(p): return p
+    return None
+
+def nvidia_cards():
+    """The NVIDIA cards of this computer: list of dict(name, total, free = MB, driver, cap = compute capability). Values that the driver does not know are None."""
+    exe = _nvidia_smi(); out = []
+    def num(s):
+        try: return float(s)
+        except ValueError: return None          # "[N/A]", "[Not Supported]"
+    for extra in (",compute_cap", "") if exe else ():          # old drivers do not know the capability and then refuse the whole query
+        try: r = subprocess.run([exe, "--query-gpu=name,memory.total,memory.free,driver_version"+extra, "--format=csv,noheader,nounits"],
+                                capture_output=True, text=True, errors="replace", timeout=8, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+        except (OSError, subprocess.SubprocessError): break
+        for line in r.stdout.splitlines() if r.returncode == 0 else ():
+            v = [s.strip() for s in line.split(",")]
+            if len(v) != (5 if extra else 4): continue
+            tot, free = num(v[1]), num(v[2]); out.append(dict(name=v[0], total=tot, free=tot if free is None else free, driver=v[3], cap=num(v[4]) if extra else None))
+        if out: break
+    return out
+
+def nvidia_reason(card):
+    """Why the AI separation cannot use this card, "" = it can. An AI part from the own Python can be older than the downloaded one and is happy with less."""
+    own = ai_built_in(); need = 450 if own else NVIDIA_MIN_DRIVER; m = re.match(r"\d+", card["driver"])
+    if card["cap"] and card["cap"] < NVIDIA_MIN_CAP and not own: return "die Karte ist zu alt"
+    if m and int(m.group()) < need: return "der Treiber %s ist zu alt (nötig: %d oder neuer)" % (card["driver"], need)
+    return "" if card["total"] else "der Grafikspeicher lässt sich nicht abfragen"
+
+def _nvidia_without_driver():
+    """Linux: an NVIDIA card is there, but not the driver of NVIDIA (e.g. nouveau is used)."""
+    for d in glob.glob("/sys/bus/pci/devices/*") if sys.platform.startswith("linux") else ():
+        try:
+            with open(d+"/vendor") as a, open(d+"/class") as b:
+                if a.read().strip() == "0x10de" and b.read().startswith("0x03"): return True
+        except OSError: pass
+    return False
+
 def gpu_info(refresh=False):
-    """NVIDIA GPU via nvidia-smi (fast, no torch import): dict(ok, name, total_gb, free_gb)."""
+    """Graphics card for the AI separation, without loading PyTorch: dict(ok, name, total_gb, free_gb, reason). A card that cannot be used keeps its name, reason says why."""
     if _GPU_CACHE and not refresh: return dict(_GPU_CACHE)
-    info = dict(ok=False, name="", total_gb=0.0, free_gb=0.0)
+    info = dict(ok=False, name="", total_gb=0.0, free_gb=0.0, reason="")
     if sys.platform == "darwin":
         import platform
         if platform.machine() == "arm64":      # Apple Silicon: unified memory, Metal (MPS) is used by PyTorch
             try: mem = int(subprocess.run(["sysctl", "-n", "hw.memsize"], capture_output=True, text=True).stdout.strip())/2**30
             except Exception: mem = 8.0
-            info = dict(ok=True, name="Apple Silicon (Metal)", total_gb=mem, free_gb=mem*0.5)
+            info.update(ok=True, name="Apple Silicon (Metal)", total_gb=mem, free_gb=mem*0.5)
         _GPU_CACHE.clear(); _GPU_CACHE.update(info); return dict(info)
-    try:
-        r = subprocess.run(["nvidia-smi", "--query-gpu=name,memory.total,memory.free", "--format=csv,noheader,nounits"],
-                           capture_output=True, text=True, timeout=8, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
-        if r.returncode == 0 and r.stdout.strip():
-            best = None
-            for line in r.stdout.strip().splitlines():
-                name, tot, free = [s.strip() for s in line.split(",")]
-                if best is None or float(free) > best[2]: best = (name, float(tot), float(free))
-            info = dict(ok=True, name=best[0], total_gb=best[1]/1024, free_gb=best[2]/1024)
-    except Exception:
-        pass
+    cards = [(nvidia_reason(c), c) for c in nvidia_cards()]
+    if cards:
+        why, c = min(cards, key=lambda t: (t[0] != "", -(t[1]["free"] or 0)))          # a card that works, with the most free memory
+        info.update(ok=not why, name=c["name"], total_gb=(c["total"] or 0)/1024, free_gb=(c["free"] or 0)/1024, reason=why)
+    elif _nvidia_without_driver(): info.update(name="NVIDIA-Grafikkarte", reason="der NVIDIA-Treiber fehlt oder läuft nicht")
     _GPU_CACHE.clear(); _GPU_CACHE.update(info); return dict(info)
 
 def sep_plan(model="auto", refresh=True):
     """Chooses model and device for the current free graphics memory. Returns dict(model, device, message)."""
     g = gpu_info(refresh=refresh)
-    if FORCE_CPU or (not ai_built_in() and ai_info().get("flavor", "").endswith("-cpu")): g = dict(g, ok=False)          # the version for the processor cannot use the card
+    if FORCE_CPU or (not ai_built_in() and ai_info().get("flavor", "").endswith("-cpu")):          # the version for the processor cannot use the card
+        if g["ok"]: g = dict(g, ok=False, reason="geladen ist die KI-Trennung für den Prozessor")
     elif VRAM_LIMIT_GB: g["free_gb"] = min(g["free_gb"], float(VRAM_LIMIT_GB))
     if model == "auto":
         if g["ok"] and g["free_gb"] >= SEP_MODELS["bs_roformer_sw"]["tiers"][-1][2]: model = "bs_roformer_sw"
@@ -956,6 +995,8 @@ def sep_plan(model="auto", refresh=True):
     if VRAM_LIMIT_GB and g["ok"]: g["name"] += " (Grenze %.1f GB)" % float(VRAM_LIMIT_GB)
     if FORCE_CPU:
         return dict(model=model, device="cpu", message="Nur CPU (Einstellung): %s." % SEP_MODELS[model]["cpu_speed"])
+    if not g["ok"] and g.get("reason"):
+        return dict(model=model, device="cpu", message="%s: %s. Trennung auf der CPU (%s)." % (g["name"], g["reason"], SEP_MODELS[model]["cpu_speed"]))
     if not g["ok"]:
         return dict(model=model, device="cpu", message="Keine NVIDIA-Grafikkarte gefunden: Trennung auf der CPU (%s)." % SEP_MODELS[model]["cpu_speed"])
     if g["free_gb"] < need:

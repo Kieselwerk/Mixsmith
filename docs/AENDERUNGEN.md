@@ -1,5 +1,12 @@
 # Änderungen
 
+## 1.2.3 (Januar 2027)
+
+- **Ältere NVIDIA-Karten:** Kann die KI-Trennung eine vorhandene Karte nicht nutzen, nennt Mixsmith sie mit dem Grund: Karte zu alt, Treiber zu alt oder Treiber fehlt (Linux mit nouveau). Bisher stand dort „Keine NVIDIA-Grafikkarte erkannt“.
+- Bei einem zu alten Treiber riet Mixsmith dazu, die KI-Trennung zu entfernen und neu zu laden. Das half dort nie.
+- `nvidia-smi` wird unter Windows auch im Ordner älterer Treiber gesucht, und einzelne fehlende Werte („[N/A]“) brechen die Erkennung nicht mehr ab.
+- Stecken mehrere NVIDIA-Karten im Rechner, zählt eine, die die KI nutzen kann.
+
 ## 1.2.2 (Januar 2027)
 
 - **Updates direkt im Programm:** Links erscheint der Knopf „Update“, wenn es eine neue Version gibt. Mixsmith lädt sie in Teilen von `updates.kieselwerk.com`, prüft Signatur und Prüfsummen, ersetzt sich und startet neu (Windows-Setup, AppImage und macOS-App). Die automatische Suche lässt sich unter Einstellungen abschalten. Kommandozeile: `--update`, dazu `--version`.

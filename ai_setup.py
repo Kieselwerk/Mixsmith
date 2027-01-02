@@ -42,16 +42,13 @@ def packages():
 
 def _nvidia():
     """(compute capability, driver version) of the best NVIDIA card, or None. Old drivers do not know the capability: 0."""
-    for query in ("compute_cap,driver_version", "driver_version"):
-        try: r = subprocess.run(["nvidia-smi", "--query-gpu="+query, "--format=csv,noheader"], capture_output=True, text=True, timeout=8, creationflags=NO_WINDOW)
-        except (OSError, subprocess.SubprocessError): return None
-        best = None
-        for line in r.stdout.splitlines() if r.returncode == 0 else ():
-            try: v = [float(".".join(s.strip().split(".")[:2])) for s in line.split(",")]
-            except ValueError: continue
-            v = tuple(v) if len(v) == 2 else (0.0, v[0]); best = max(best or v, v)
-        if best: return best
-    return None
+    best = None
+    for c in mc.nvidia_cards():
+        if not c["total"]: continue          # without its memory the program cannot plan for the card
+        try: v = (c["cap"] or 0.0, float(".".join(c["driver"].split(".")[:2])))
+        except ValueError: continue
+        best = max(best or v, v)
+    return best
 
 def choose():
     """Which version of the AI part fits this computer: (flavor, text for the user)."""
@@ -63,10 +60,11 @@ def choose():
     if not WIN and arch in ("aarch64", "arm64"): return "linux-arm", "rechnet auf dem Prozessor"
     if not WIN and arch not in ("x86_64", "amd64"): raise RuntimeError("Für diesen Prozessor (%s) gibt es die KI-Trennung nicht." % arch)
     pre = "win-" if WIN else "linux-"; nv = _nvidia()
-    if nv is None: return pre+"cpu", "keine NVIDIA-Grafikkarte gefunden, rechnet auf dem Prozessor"
+    if nv is None:
+        g = mc.gpu_info(); return pre+"cpu", "%s, rechnet auf dem Prozessor" % ("%s: %s" % (g["name"], g["reason"]) if g.get("reason") else "keine NVIDIA-Grafikkarte gefunden")
     cap, driver = nv; name = mc.gpu_info().get("name") or "NVIDIA-Grafikkarte"
-    if 0 < cap < 5: return pre+"cpu", "%s ist für die KI zu alt, rechnet auf dem Prozessor" % name
-    if driver < 528: return pre+"cpu", "der NVIDIA-Treiber %g ist zu alt (nötig: 528 oder neuer), rechnet auf dem Prozessor" % driver
+    if 0 < cap < mc.NVIDIA_MIN_CAP: return pre+"cpu", "%s ist für die KI zu alt, rechnet auf dem Prozessor" % name
+    if driver < mc.NVIDIA_MIN_DRIVER: return pre+"cpu", "%s: der Treiber %g ist zu alt (nötig: %d oder neuer), rechnet auf dem Prozessor" % (name, driver, mc.NVIDIA_MIN_DRIVER)
     return pre+("cu128" if cap >= 12 else "cu126"), "%s, rechnet auf der Grafikkarte" % name          # RTX 50 and newer need CUDA 12.8
 
 def plan():
@@ -101,7 +99,7 @@ def fits(refresh=False):
     for k, m in mc.SEP_MODELS.items():
         if card and have >= m["tiers"][-1][2]: out[k] = ("ok", ""); continue
         if 0 < ram < m["ram_gb"]-0.7: out[k] = ("no", "Zu wenig Arbeitsspeicher: %d GB vorhanden, etwa %d GB nötig. Die Trennung kann abbrechen." % (round(ram), m["ram_gb"])); continue          # the system reports a little less than is built in
-        why = "Eingestellt ist „Nur CPU“" if mc.FORCE_CPU else "Die Grafikkarte hat zu wenig Speicher (%s GB nutzbar, %s GB nötig)" % tuple(("%.1f" % max(0, v)).replace(".", ",") for v in (have, m["tiers"][-1][2])) if card else "Keine passende Grafikkarte gefunden"
+        why = "Eingestellt ist „Nur CPU“" if mc.FORCE_CPU else "Die Grafikkarte hat zu wenig Speicher (%s GB nutzbar, %s GB nötig)" % tuple(("%.1f" % max(0, v)).replace(".", ",") for v in (have, m["tiers"][-1][2])) if card else "Geladen ist die KI-Trennung für den Prozessor" if g["ok"] else "%s: %s" % (g["name"], g["reason"]) if g.get("reason") else "Keine passende Grafikkarte gefunden"
         out[k] = ("slow", "%s. Auf dem Prozessor %s." % (why, m["cpu_speed"])) if m["cpu_speed"].startswith("langsam") else ("ok", "")
     return out
 

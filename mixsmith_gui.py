@@ -2748,6 +2748,7 @@ class StemsPage(Page):
         g = mc.gpu_info(refresh=True); plan = mc.sep_plan(self.model(), refresh=False)
         lines = []
         if g["ok"]: lines.append("%s · %.1f GB, davon %.1f GB frei" % (g["name"], g["total_gb"], g["free_gb"]))
+        elif g.get("reason"): lines.append("%s, für die KI nicht nutzbar: %s." % (g["name"], g["reason"]))
         else: lines.append("Keine NVIDIA-Grafikkarte erkannt.")
         if mc.FORCE_CPU: lines.append("Einstellung: nur CPU.")
         elif mc.VRAM_LIMIT_GB: lines.append("Einstellung: höchstens %.1f GB Grafikspeicher." % mc.VRAM_LIMIT_GB)
@@ -2881,7 +2882,9 @@ class SettingsPage(Page):
         have = mc.separation_available(); self.ai_get.setVisible(not have); self.ai_del.setVisible(bool(mc.ai_info()) and not mc.ai_built_in())
         if have:
             g = mc.gpu_info(refresh=True)
-            self.gpu.setText(("%s · %.1f GB Grafikspeicher, %.1f GB frei." % (g["name"], g["total_gb"], g["free_gb"])) if g["ok"] else "Keine NVIDIA-Grafikkarte erkannt – die Trennung läuft auf der CPU.")
+            self.gpu.setText(("%s · %.1f GB Grafikspeicher, %.1f GB frei." % (g["name"], g["total_gb"], g["free_gb"])) if g["ok"]
+                else "%s erkannt, für die KI aber nicht nutzbar: %s. Die Trennung läuft auf der CPU.%s" % (g["name"], g["reason"], "\nAb etwa GeForce GTX 900 hilft ein aktueller NVIDIA-Treiber." if "Treiber" in g["reason"] else "") if g.get("reason")
+                else "Keine NVIDIA-Grafikkarte erkannt – die Trennung läuft auf der CPU.")
             if mc.ai_info().get("flavor", "").endswith("-cpu") and g["ok"] and not mc.ai_built_in(): self.gpu.setText("%s erkannt, geladen ist aber die KI-Trennung für den Prozessor. Zum Wechseln entfernen und neu laden." % g["name"])
         self.show_ai_state()
         self.cache.setText("KI-Stems (für Mixing und Stem-Balance) werden je Song zwischengespeichert: %.0f MB belegt (höchstens 3 GB, ältere werden automatisch entfernt)." % mc.cache_size_mb())
@@ -3264,7 +3267,7 @@ class MainWindow(QMainWindow):
         g = mc.gpu_info()
         if mc.FORCE_CPU: t = "KI-Trennung: CPU (Einstellung)"
         elif g["ok"]: t = "%s\n%.1f / %.1f GB frei" % (g["name"].replace("NVIDIA GeForce ", ""), g["free_gb"], g["total_gb"])
-        else: t = "KI-Trennung: CPU"
+        else: t = "KI-Trennung: CPU"+("\n(Grafikkarte nicht nutzbar)" if g.get("reason") else "")
         self.gpu_chip.setText(t)
     def notify(self, title, text):
         QApplication.alert(self, 3000)
