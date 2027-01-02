@@ -14,7 +14,7 @@ import audio_core as mc, ai_setup
 
 SOURCE = os.environ.get("MIXSMITH_UPDATE_SOURCE") or "https://updates.kieselwerk.com"          # another source is no risk: the signature decides
 KEY = base64.b64decode("OuyX1njMlDvucs+TwhoLFyJJ7Tjql4TcL/oW+QSvIwA=")
-PAGE = "https://kieselwerk.itch.io/mixsmith"
+PAGE = "https://github.com/Kieselwerk/Mixsmith/releases/latest"          # for copies that cannot replace themselves; every version appears there
 WIN, MAC = ai_setup.WIN, ai_setup.MAC
 
 # ---------------------------------------------------------------- Ed25519 (RFC 8032), only the check of a signature: no secret is involved

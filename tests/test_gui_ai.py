@@ -65,6 +65,8 @@ tr.out.running = True; u.b_go.click(); u.hide(); go_.set(); wait(lambda: not u.b
 u.b_go.click(); wait(lambda: done_ and not u.busy, 5); check("Nicht installiert (z. B. Rückfrage von Windows abgelehnt): Programm bleibt offen", done_ == ["paket"] and "nicht installiert" in u.state.text() and win.isVisible() and u.b_go.isEnabled(), u.state.text())
 U.install = lambda p: (U.RESTART.append("neu"), setattr(tr.out, "running", True), True)[-1]; ask = QMessageBox.question; BOX.clear(); QMessageBox.question = staticmethod(lambda *a, **k: (BOX.append(str(a[2])), QMessageBox.No)[1]); u.b_go.click(); wait(lambda: BOX and not u.busy, 5); spin(); QMessageBox.question = ask; tr.out.running = False
 check("Export während der Installation begonnen: Programm bleibt offen", win.isVisible() and len(BOX) == 1 and "Export" in BOX[0] and not U.RESTART and not mc.CLOSING, str(BOX)); u.reject()
+sites = []; desk = G.QDesktopServices; G.QDesktopServices = type("Desk", (), dict(openUrl=staticmethod(lambda q: sites.append(q.toString())))); U.target = lambda: None; u = G.UpdateDialog(win, NEWS); u.show(); spin(); bad = cut_off(u); text = label(u.b_go); u.b_go.click(); spin(); G.QDesktopServices = desk; U.target = lambda: "x"
+check("Ohne Selbst-Update (Skript, Quelltext): Knopf öffnet die neueste Version auf GitHub", sites == ["https://github.com/Kieselwerk/Mixsmith/releases/latest"] and "Downloadseite" in text and not bad and not u.busy and not u.isVisible(), str((sites, text, bad)))
 # highlighted buttons have dark text: without their colour behind it they are invisible (1.2.1, settings page after a cancelled download)
 on[0] = False; cur = win.cur_key; bad = []; seen = []
 for k, p in win.pages.items():

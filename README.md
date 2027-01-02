@@ -95,7 +95,7 @@ Mixsmith sieht kurz nach dem Start und danach alle vier Stunden nach, ob es eine
 - Abgerufen wird nur eine kleine Datei mit der Versionsnummer von `updates.kieselwerk.com`. Angaben über dich oder deinen Rechner schickt Mixsmith nicht mit.
 - Jedes Update trägt eine eigene Prüfsignatur (Ed25519). Mixsmith installiert nur, was zu dem Schlüssel passt, der im Programm steckt. Mit der Herausgeber-Signatur, nach der Windows und macOS fragen, hat das nichts zu tun.
 - Liegt Mixsmith unter Windows in „Programme“, fragt Windows vor der Installation um Erlaubnis. Auf dem Mac muss Mixsmith im Ordner „Programme“ liegen.
-- Installationsskripte und Quelltext aktualisieren sich nicht selbst, dort führt der Knopf zur Downloadseite.
+- Installationsskripte und Quelltext aktualisieren sich nicht selbst, dort führt der Knopf zur neuesten Version auf [GitHub](https://github.com/Kieselwerk/Mixsmith/releases/latest). Die Pakete dort (Setup, DMG, AppImage) aktualisieren sich danach selbst.
 
 ### KI-Trennung
 

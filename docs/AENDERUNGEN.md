@@ -1,5 +1,9 @@
 # Änderungen
 
+## Nächste Version
+
+- Installationsskripte und Quelltext können sich nicht selbst aktualisieren. Bei ihnen führt der Knopf „Update“ jetzt zur neuesten Version auf GitHub statt zu itch.io, weil nicht jede Version auf itch.io erscheint.
+
 ## 1.2.3 (Januar 2027)
 
 - **Ältere NVIDIA-Karten:** Kann die KI-Trennung eine vorhandene Karte nicht nutzen, nennt Mixsmith sie mit dem Grund: Karte zu alt, Treiber zu alt oder Treiber fehlt (Linux mit nouveau). Bisher stand dort „Keine NVIDIA-Grafikkarte erkannt“.
