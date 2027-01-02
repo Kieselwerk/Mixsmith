@@ -3,6 +3,7 @@
 #   Windows: Mixsmith-<ver>-Windows-Setup.exe   (Inno Setup, wizard pictures in packaging/windows)
 #   macOS:   Mixsmith-<ver>-macOS-<arch>.dmg    (drag-to-Applications window, background in packaging/macos)
 #   Linux:   Mixsmith-<ver>-Linux-x86_64.AppImage
+#   Install scripts: Mixsmith-<ver>-Linux.tar.gz and Mixsmith-<ver>-macOS.zip (packaging/make_unix_packages.py)
 name: build
 on:
   workflow_dispatch:
@@ -141,6 +142,7 @@ jobs:
           python -c "import numpy as np, soundfile as sf; sf.write('probe.wav', 0.2*np.random.default_rng(1).standard_normal((44100*4, 2)), 44100)"
           "$HOME/.local/bin/mixsmith" --extract-stems --model htdemucs_6s --out skript probe.wav
           test "$(ls skript/probe | wc -l)" = 6
+          mv "installer/Mixsmith-$VER-Linux.tar.gz" .
       - name: Install script with the AI part (macOS)
         if: runner.os == 'macOS'
         run: |
@@ -152,6 +154,7 @@ jobs:
           python -c "import numpy as np, soundfile as sf; sf.write('probe.wav', 0.2*np.random.default_rng(1).standard_normal((44100*4, 2)), 44100)"
           "$HOME/Applications/Mixsmith.app/Contents/MacOS/Mixsmith" --extract-stems --model htdemucs_6s --out skript probe.wav
           test "$(ls skript/probe | wc -l)" -eq 6
+          if [ "${{ matrix.name }}" = macOS-AppleSilicon ]; then mv "installer/Mixsmith-$VER-macOS.zip" .; fi   # one package for all Macs: only one of the two machines hands it over
       - uses: actions/upload-artifact@v4
         with:
           name: Mixsmith-${{ matrix.name }}
@@ -159,6 +162,8 @@ jobs:
             Mixsmith-*.exe
             Mixsmith-*.dmg
             Mixsmith-*.AppImage
+            Mixsmith-*-Linux.tar.gz
+            Mixsmith-*-macOS.zip
 
   # only when all four systems passed, so that a release is never incomplete
   release:
@@ -178,3 +183,5 @@ jobs:
             Mixsmith-*.exe
             Mixsmith-*.dmg
             Mixsmith-*.AppImage
+            Mixsmith-*-Linux.tar.gz
+            Mixsmith-*-macOS.zip
