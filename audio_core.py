@@ -29,7 +29,7 @@ except Exception:
     def njit(f): return f
 
 APP_NAME = "Mixsmith"
-APP_VERSION = "1.2.1"
+APP_VERSION = "1.2.2"
 FROZEN = getattr(sys, "frozen", False)
 HERE = os.path.dirname(os.path.abspath(sys.executable if FROZEN else __file__))
 RES = getattr(sys, "_MEIPASS", HERE)                      # bundled resources (PyInstaller onefile) or program folder
@@ -822,20 +822,43 @@ def run_batch(files, prof, out_dir, log=print, progress=None, cancel=None, stem_
 STEM_DE = {"vocals": "Gesang", "drums": "Drums", "bass": "Bass", "guitar": "Gitarre", "piano": "Piano", "other": "Andere",
            "instrumental": "Instrumental", "kick": "Kick", "snare": "Snare", "toms": "Toms", "hh": "HiHat", "ride": "Ride", "crash": "Crash"}
 SEP_MODELS = {   # vram tiers: (fp16, segment_size or 0 = model default, approx. GB needed incl. margin)
-    "bs_roformer_sw": dict(file="BS-Roformer-SW.ckpt", label="BS-RoFormer SW · 6 Spuren · beste Qualität", size_mb=700,
+                 # ram_gb: memory of the computer for the separation on the processor, 2.5 to 4.5 GB for a song of 4 minutes (measured with 2 to 4 minutes, the rest projected) plus 2.5 GB for the system and Mixsmith
+    "bs_roformer_sw": dict(file="BS-Roformer-SW.ckpt", ram_gb=6, label="BS-RoFormer SW · 6 Spuren · beste Qualität", size_mb=700,
                            stems=["vocals", "drums", "bass", "guitar", "piano", "other"], tiers=[(True, 0, 2.4), (True, 128, 1.7)], cpu_speed="langsam (~2,5× Songlänge)"),
-    "htdemucs_6s":   dict(file="htdemucs_6s.yaml", label="Demucs v4 · 6 Spuren · schnell, wenig Speicher", size_mb=55,
+    "htdemucs_6s":   dict(file="htdemucs_6s.yaml", ram_gb=6, label="Demucs v4 · 6 Spuren · schnell, wenig Speicher", size_mb=55,
                            stems=["vocals", "drums", "bass", "guitar", "piano", "other"], tiers=[(False, 0, 1.1)], cpu_speed="zügig (~0,3× Songlänge)"),
-    "htdemucs_ft":   dict(file="htdemucs_ft.yaml", label="Demucs v4 fine-tuned · 4 Spuren · sauberer Bass/Drums", size_mb=320,
-                           stems=["vocals", "drums", "bass", "other"], tiers=[(False, 0, 1.1)], cpu_speed="mittel (~1× Songlänge)"),
-    "vocals_roformer": dict(file="model_bs_roformer_ep_317_sdr_12.9755.ckpt", label="BS-RoFormer Viperx · Gesang / Instrumental (Karaoke)", size_mb=640,
-                           stems=["vocals", "instrumental"], tiers=[(True, 0, 2.4), (True, 128, 1.7)], cpu_speed="langsam (~2× Songlänge)"),
-    "drumsep":       dict(file="MDX23C-DrumSep-aufr33-jarredou.ckpt", label="DrumSep · Schlagzeug → Kick, Snare, Toms, HiHat, Ride, Crash", size_mb=420,
-                           stems=["kick", "snare", "toms", "hh", "ride", "crash"], tiers=[(True, 0, 2.0), (True, 128, 1.4)], cpu_speed="langsam"),
+    "htdemucs_ft":   dict(file="htdemucs_ft.yaml", ram_gb=7, label="Demucs v4 fine-tuned · 4 Spuren · sauberer Bass/Drums", size_mb=320,
+                           stems=["vocals", "drums", "bass", "other"], tiers=[(False, 0, 1.1)], cpu_speed="langsam (~2× Songlänge)"),
+    "vocals_roformer": dict(file="model_bs_roformer_ep_317_sdr_12.9755.ckpt", ram_gb=6, label="BS-RoFormer Viperx · Gesang / Instrumental (Karaoke)", size_mb=640,
+                           stems=["vocals", "instrumental"], tiers=[(True, 0, 2.4), (True, 128, 1.7)], cpu_speed="langsam (~5× Songlänge)"),
+    "drumsep":       dict(file="MDX23C-DrumSep-aufr33-jarredou.ckpt", ram_gb=5, label="DrumSep · Schlagzeug → Kick, Snare, Toms, HiHat, Ride, Crash", size_mb=420,
+                           stems=["kick", "snare", "toms", "hh", "ride", "crash"], tiers=[(True, 0, 2.0), (True, 128, 1.4)], cpu_speed="mittel (~1× Songlänge)"),
     # internal: effect analysis (splits off the echo); not offered on the Stems page
-    "deecho":        dict(file="UVR-De-Echo-Normal.pth", label="UVR De-Echo · Echo/Delay abtrennen", size_mb=120, internal=True,
+    "deecho":        dict(file="UVR-De-Echo-Normal.pth", ram_gb=6, label="UVR De-Echo · Echo erkennen, für Mix-Profile", size_mb=120, internal=True,
                            stems=["no echo", "echo"], tiers=[(False, 0, 1.0)], cpu_speed="zügig"),
 }
+def _mf(url, size, sha256, file=None): return dict(file=file or url.rsplit("/", 1)[1], url=url, size=size, sha256=sha256)
+_AS = "https://github.com/nomadkaraoke/python-audio-separator/releases/download/model-configs/"; _UVR = "https://github.com/TRvlvr/model_repo/releases/download/all_public_uvr_models/"
+_DEM = "https://dl.fbaipublicfiles.com/demucs/hybrid_transformer/"; _DATA = "https://raw.githubusercontent.com/TRvlvr/application_data/08b5a45777dc75f03bec9f8e2c106023b3b0278c/"
+MODEL_FILES = {          # the files of each model, from the same places audio-separator takes them, but checked. Model files can contain program code: only exactly these are accepted
+    "bs_roformer_sw": [_mf(_AS+"BS-Roformer-SW.ckpt", 699412152, "24e7d35ee9c64415673d3fd33e06a67cac2c103c5df6267ba1576459c775916e"),
+                       _mf(_AS+"BS-Roformer-SW.yaml", 4653, "b558996f1e25eb48798bd6502505a5de94c4f966d6edfb1a0420f06cc40b501a")],
+    "htdemucs_6s": [_mf(_DEM+"5c90dfd2-34c22ccb.th", 54996327, "34c22ccb381c6f9fdbf324f04e1e2fe21aaaf293f5ded163a162697ff9a02ddd"),
+                    _mf(_UVR+"htdemucs_6s.yaml", 21, "207405151270af8fd81c2373c25d27950916682ac91dca7884a11ce13dad6f58")],
+    "htdemucs_ft": [_mf(_DEM+"f7e0c4bc-ba3fe64a.th", 84141271, "ba3fe64ae8ef66ac9a4857222ce48efbdc5eb3ad375cb79dd13debee5aaa4066"),
+                    _mf(_DEM+"d12395a8-e57c48e6.th", 84141271, "e57c48e6b0e38af4f7118d7bd08c49f0a0c0edf7d09143bdd902ea0d237303e6"),
+                    _mf(_DEM+"92cfc3b6-ef3bcb9c.th", 84141271, "ef3bcb9c8b40d14ae5d51b6db2587339cc12c6b77c0be151ce6d69002e087bf2"),
+                    _mf(_DEM+"04573f0d-f3cf25b2.th", 84141271, "f3cf25b222c4eed7cd49dd8b2c9597d50c18bd154090f7b919cfa5f93cf22c49"),
+                    _mf(_UVR+"htdemucs_ft.yaml", 149, "69470b8c1bbd674437b51bc9fb491327a10ab0396b702c93389b9cf750016346")],
+    "vocals_roformer": [_mf(_UVR+"model_bs_roformer_ep_317_sdr_12.9755.ckpt", 639331213, "5b84f37e8d444c8cb30c79d77f613a41c05868ff9c9ac6c7049c00aefae115aa"),
+                        _mf(_AS+"model_bs_roformer_ep_317_sdr_12.9755.yaml", 2273, "2bfdd16c656bd9519aba757cc4f8834b7ede675eb1e00ec4772d74ae1c41af7f")],
+    "drumsep": [_mf(_AS+"MDX23C-DrumSep-aufr33-jarredou.ckpt", 437652699, "d2a4aa53eb584d21eead358a4e66d1882ad182911be018f052b5da73be9096d0"),
+                _mf(_AS+"config_drumsep_mdx23c.yaml", 2417, "17d1649a227f841165bdb4c11a42082898192a1ea3ceab7e7e0b9293d6589dd6")],
+    "deecho": [_mf(_UVR+"UVR-De-Echo-Normal.pth", 127139365, "b849dd575643b075c257fb7a96c2ef5a79d7a5e7df74a2b319ad47118f1ee769")],
+}
+MODEL_COMMON = [_mf(_DATA+"filelists/download_checks.json", 28486, "4cea98897eb6784e7dbd5b03eb397f508a72b92ed4b3ec773fdea8b1587d7d29"),          # lists that audio-separator reads; with them the models work without internet
+                _mf(_DATA+"vr_model_data/model_data_new.json", 4380, "6a2021b9aa355c10f845b68c73944d47bd9e1fdf37b8a584b14ce8f88b09bb2f", "vr_model_data.json"),
+                _mf(_DATA+"mdx_model_data/model_data_new.json", 15358, "1aca8f9bcc57233bc714029663a9ec2345d9c7721f91e5e08f46392a879c6a9a", "mdx_model_data.json")]
 MIX_MODELS = ("bs_roformer_sw", "htdemucs_6s")        # 6-stem models usable for mixing
 
 _AI_INFO = {}
@@ -877,14 +900,22 @@ def separation_problem():
 def bundled_model_dirs():
     return [d for d in (os.path.join(HERE, "models"), os.path.join(RES, "models")) if os.path.isdir(d)]
 
-def model_dir_for(file):
+def _model_in(key, folder):
+    """Is the model complete in this folder? A half-downloaded file has the wrong size."""
+    def there(f):
+        try: n = os.path.getsize(os.path.join(folder, f["file"]))
+        except OSError: return False
+        return n == f["size"] or (n > 0 and f["file"].endswith(".yaml"))
+    return all(there(f) for f in MODEL_FILES[key])
+
+def model_dir_for(key):
     """Bundled folder if it already holds the model, otherwise the per-user folder (downloads land there)."""
-    for d in bundled_model_dirs()+[os.path.join(USER_DIR, "models")]:
-        if os.path.exists(os.path.join(d, file)): return d
+    for d in bundled_model_dirs():
+        if _model_in(key, d): return d
     d = os.path.join(USER_DIR, "models"); os.makedirs(d, exist_ok=True); return d
 
 def model_present(key):
-    return any(os.path.exists(os.path.join(d, SEP_MODELS[key]["file"])) for d in bundled_model_dirs()+[os.path.join(USER_DIR, "models")])
+    return any(_model_in(key, d) for d in bundled_model_dirs()+[os.path.join(USER_DIR, "models")])
 
 FORCE_CPU = False        # Einstellung „nur CPU verwenden“
 VRAM_LIMIT_GB = None     # Einstellung „höchstens so viel Grafikspeicher belegen“ (None = frei verfügbarer Speicher)
@@ -935,8 +966,8 @@ WAIT_MSG = "Warte auf das Modell"
 class _model_lock:
     """Inter-process lock per model file: two separations must not download the same model into the same file at once.
     The file holds the process id: a separation that was cancelled while the model was loading leaves it behind, but does not block the next one."""
-    def __init__(self, folder, file):
-        self.p = os.path.join(folder, file+".lock"); self.fd = None
+    def __init__(self, folder, file, cancel=None):
+        self.p = os.path.join(folder, file+".lock"); self.fd = None; self.cancel = cancel
     def _left_behind(self):
         if sys.platform == "win32": return True          # just try: a file that its owner still has open cannot be deleted
         try:
@@ -957,6 +988,7 @@ class _model_lock:
                 if self._left_behind():
                     try: os.remove(self.p); continue
                     except OSError: pass
+                if self.cancel is not None and self.cancel.is_set(): raise Cancelled()
                 if not said: print("%s: Ein anderes Mixsmith lädt es gerade …" % WAIT_MSG, file=sys.stderr, flush=True); said = True
                 time.sleep(0.5)
             except OSError:
@@ -1078,12 +1110,13 @@ def separate(path, model="auto", log=print, progress=None, cancel=None, sr=None,
         try: sr = sf.info(path).samplerate
         except Exception as e: raise unreadable(path, e) from e
     work = os.path.join(USER_DIR, "stems_tmp", "%d_%d" % (os.getpid(), int(time.time()*1000))); os.makedirs(work, exist_ok=True); _ACTIVE_TMP.add(work)
-    if not model_present(model): log("  Modell %s wird einmalig heruntergeladen (%d MB) …" % (m["file"], m["size_mb"]))
     log("  Trennung: %s · %s · %s" % (os.path.basename(path), m["label"].split(" · ")[0], plan["message"] if dev == plan["device"] else "CPU"))
     def run(cpu):
         if cancel is not None and cancel.is_set(): raise Cancelled()
-        m = SEP_MODELS[model]
-        job = dict(path=path, model=model, outdir=work, model_dir=model_dir_for(m["file"]), sr=sr, cpu=cpu, vram_limit=VRAM_LIMIT_GB)
+        if not model_present(model):
+            import ai_setup; log("  Modell %s wird einmalig heruntergeladen (%d MB) …" % (SEP_MODELS[model]["label"].split(" · ")[0], SEP_MODELS[model]["size_mb"]))
+            ai_setup.fetch_models([model], log=lambda t: None, progress=progress, cancel=cancel)
+        job = dict(path=path, model=model, outdir=work, model_dir=model_dir_for(model), sr=sr, cpu=cpu, vram_limit=VRAM_LIMIT_GB)
         jf = os.path.join(work, "_job.json"); rf = os.path.join(work, "_result.json")
         with open(jf, "w", encoding="utf-8") as fh: json.dump(job, fh)
         if os.path.exists(rf): os.remove(rf)

@@ -13,7 +13,7 @@ from PySide6.QtWidgets import (QApplication, QWidget, QMainWindow, QFrame, QLabe
                                QRadioButton, QToolTip, QProxyStyle, QStyle, QAbstractButton)
 
 import audio_core as mc
-import ai_setup
+import ai_setup, update
 import mix_core as mx
 
 try:
@@ -104,14 +104,16 @@ HELP = {
            "Gtr → Gitarre, Keys, Rhodes → Piano/Keys …).\n"
            "Hauptgesang und Backings werden gemeinsam als Rolle Gesang nach der Referenz gemischt; die Einteilung bestimmt, in welche Exportgruppe eine Spur kommt.",
  "m_export": "Zusätzlich zum Mix:\n• Einzelspuren: jede Spur bearbeitet als eigene Datei („<Song> - Spuren“).\n"
-             "• Spurgruppen: mehrere Spuren zusammen in einer Datei („<Song> - Gruppen“). „nur“ enthält allein diese Rolle, „ohne“ den ganzen Mix ohne sie. "
-             "Beispiel Gitarre: „nur“ schreibt „<Song> - Gitarre.wav“, „ohne“ schreibt „<Song> - Ohne Gitarre.wav“. Ohne Gesang heißt „Instrumental“, ohne Hauptgesang „Playback ohne Hauptgesang“.\n"
-             "Jede Gruppe klingt genau wie im Mix – mit Bearbeitung, Fadern, Panorama und Stumm/Solo und auf demselben Pegel. „nur“ und „ohne“ zusammen ergeben wieder den Mix.\n"
+             "• Jede Rolle einzeln: je Rolle eine Datei („<Song> - Gruppen“), z. B. Gesang, Drums und Bass.\n"
+             "• Eine Rolle und der Rest: zwei Dateien, z. B. „<Song> - Gitarre.wav“ und „<Song> - Ohne Gitarre.wav“. Ohne Gesang heißt „Instrumental“, ohne Hauptgesang „Playback ohne Hauptgesang“.\n"
+             "• Eigene Auswahl: einzelne Dateien ankreuzen oder Spuren zu einer Gruppe zusammenfassen.\n"
+             "Jede Gruppe klingt genau wie im Mix – mit Bearbeitung, Fadern, Panorama und Stumm/Solo und auf demselben Pegel. Eine Rolle und der Rest zusammen ergeben wieder den Mix.\n"
              "• Eigene Gruppe: beliebige Spuren auswählen (oder Spuren in der Liste oben markieren und mit Rechtsklick als Gruppe übernehmen).\n"
              "Hauptgesang und Backings gibt es nur bei Einzelspuren – die KI-Trennung eines Rohmixes liefert den Gesang als Ganzes. Gruppen werden nicht gemastert.",
- "s_export": "Welche Dateien entstehen:\n• nur: die getrennte Spur allein, z. B. „<Song> - Gitarre.wav“.\n• ohne: der ganze Song ohne diese Spur, z. B. „<Song> - Ohne Gitarre.wav“. "
-             "Dafür wird die Spur vom Original abgezogen – „nur“ und „ohne“ zusammen ergeben wieder genau den Song. Ohne Gesang heißt „Instrumental“.\n"
-             "• Eigene Gruppe: mehrere getrennte Spuren zusammen in einer Datei, z. B. Drums und Bass.\nKlick auf „nur“ oder „ohne“ über der Tabelle wählt die ganze Spalte an oder ab.",
+ "s_export": "Welche Dateien je Song entstehen:\n• Jede Spur einzeln: alle Spuren, die das Modell liefert.\n"
+             "• Eine Spur und der Rest: zwei Dateien, z. B. „<Song> - Gitarre.wav“ und „<Song> - Ohne Gitarre.wav“ zum Mitspielen. "
+             "Der Rest entsteht, indem die Spur vom Original abgezogen wird – beide zusammen ergeben wieder genau den Song. Ohne Gesang heißt „Instrumental“.\n"
+             "• Eigene Auswahl: einzelne Dateien ankreuzen oder Spuren zu einer Gruppe zusammenfassen, z. B. Drums und Bass.",
  "m_lowcut": "Hochpass gegen Rumpeln und Tiefenmatsch. Gesang 80–120 Hz, Gitarren 80–100 Hz, Overheads 150–300 Hz, Bass und Kick aus (0).",
  "m_comp": "Kanal-Kompressor 1,5:1 bis 6:1 mit Aufholverstärkung (gleiche Lautheit, weniger Dynamik).",
  "m_chwidth": "Stereobreite des Kanals oberhalb 200 Hz (nur Stereo-Spuren).",
@@ -195,6 +197,7 @@ QCheckBox:disabled {{ color: {faint}; }}
 QCheckBox::indicator:disabled {{ background: {card}; border-color: {border}; }}
 QCheckBox::indicator:checked:disabled {{ background: {border2}; border-color: {border2}; image: url({assets}/check.svg); }}
 QRadioButton {{ spacing: 8px; }}
+QRadioButton:disabled {{ color: {faint}; }}
 QRadioButton::indicator {{ width: 16px; height: 16px; image: url({assets}/ring.svg); }}
 QRadioButton::indicator:checked {{ image: url({assets}/dot.svg); }}
 QProgressBar {{ background: {field}; border: none; border-radius: 3px; height: 6px; text-align: center; font-size: 1px; color: transparent; }}
@@ -254,6 +257,7 @@ def btn(text, glyph=None, kind=None, tip=None, slot=None):
         if text: t.ensurePolished(); b.setMinimumWidth(t.sizeHint().width()+70)
         else: b.setFixedWidth(40); lay.setContentsMargins(0, 0, 0, 0); g.setAlignment(Qt.AlignCenter)
     if kind: b.setObjectName(kind)
+    if kind in ("primary", "danger"): b.setStyleSheet("\n".join(l for l in QSS.splitlines() if l.startswith("QPushButton#"+kind)))          # cards are transparent, and that would also apply to the button: dark text on a dark card
     if tip: b.setToolTip(tip)
     if slot: b.clicked.connect(slot)
     b.setCursor(Qt.PointingHandCursor)
@@ -263,6 +267,10 @@ def set_btn_text(b, text):
     if getattr(b, "_labels", None) and len(b._labels) > 1:
         b._labels[1].setText(text); b._labels[1].ensurePolished(); b.setMinimumWidth(b._labels[1].sizeHint().width()+76)
     else: b.setText(text)
+
+def more_btn():
+    """Small button with three dots for a menu, wide enough in every font."""
+    b = QPushButton("…"); b.setStyleSheet("QPushButton{padding-left:4px;padding-right:4px;} QPushButton::menu-indicator{width:0;}"); b.setFixedWidth(40); return b
 
 class HelpDot(QLabel):
     """(?) with an explanation that opens as soon as the mouse is over it (Qt's own tooltip waits ~0.7 s)."""
@@ -310,7 +318,7 @@ class SliderRow(QWidget):
     def __init__(self, label, lo, hi, default, step=0.1, unit="", help_key=None, decimals=1, scale=1.0, signed=False):
         super().__init__(); self.lo, self.hi, self.default, self.step, self.scale = lo, hi, default, step, scale
         g = QGridLayout(self); g.setContentsMargins(0, 0, 0, 0); g.setHorizontalSpacing(10)
-        self.lab = QLabel(label); self.lab.setFixedWidth(122); g.addWidget(self.lab, 0, 0)
+        self.lab = QLabel(label); self.lab.ensurePolished(); self.lab.setFixedWidth(max([122]+[self.lab.fontMetrics().horizontalAdvance(t)+4 for t in ("Spektrum-Angleich", "Mix-Spitzenpegel", label)])); g.addWidget(self.lab, 0, 0)
         self.sl = QSlider(Qt.Horizontal); self.sl.setRange(0, int(round((hi-lo)/step))); self.sl.setCursor(Qt.PointingHandCursor); g.addWidget(self.sl, 0, 1)
         self.sp = QDoubleSpinBox(); self.sp.setRange(lo*scale, hi*scale); self.sp.setDecimals(decimals); self.sp.setSingleStep(step*scale)
         self.sp.setSuffix(unit); self.sp.setFixedWidth(80); self.sp.setAlignment(Qt.AlignRight); self.sp.setButtonSymbols(QDoubleSpinBox.NoButtons)
@@ -424,11 +432,7 @@ def separation_ready(parent, title):
     if not mc.separation_available():
         win = main_window(parent)
         if win is None: QMessageBox.information(parent, title, mc.separation_problem()); return False
-        if win.ai_dialog().busy: win.show_ai(parent); return False
-        try: size = ai_setup.gb(ai_setup.plan()["download"])
-        except RuntimeError as e: QMessageBox.information(parent, title, str(e)); return False
-        if QMessageBox.question(parent, title, "Dafür braucht Mixsmith die KI-Trennung, und die ist noch nicht installiert.\n\nJetzt laden? Sie ist kostenlos, der Download ist %s groß." % size) != QMessageBox.Yes: return False
-        win.show_ai(parent, start=True); return mc.separation_available()
+        win.show_ai(parent); return mc.separation_available()          # in front of a dialog it waits until the window is closed
     why = mc.separation_problem()
     if why: QMessageBox.information(parent, title, why)
     return not why
@@ -785,11 +789,13 @@ class OutputBar(QFrame):
         self.primary = btn(primary_text, I["check"], kind="primary")
         self.cancel = btn("Abbrechen", I["cancel"], kind="danger"); self.cancel.hide()
         self.logbtn = QPushButton("Protokoll ▾"); self.logbtn.setObjectName("ghost"); self.logbtn.setCheckable(True)
-        items = [QLabel("Ausgabe"), self.dir, bdir, bopen, self.bits, HelpDot("bits")]
-        top = row(*items, "stretch", self.logbtn, *(extra or []), self.cancel, self.primary); top.setStretchFactor(self.dir, 1); v.addLayout(top)
+        items = [QLabel("Ausgabe"), self.dir, bdir, bopen, self.bits, HelpDot("bits")]; self.dir.setMaximumWidth(620)
+        for b in self.bits.btns.values(): b.ensurePolished(); b.setMinimumWidth(b.sizeHint().width())
+        self.bits.setMinimumWidth(sum(b.minimumWidth() for b in self.bits.btns.values())+6)
+        top = row(*items, "stretch", self.logbtn, *(extra or []), self.cancel, self.primary); top.setStretchFactor(self.dir, 100); v.addLayout(top)
         self.prog = QProgressBar(); self.prog.setRange(0, 1000); self.prog.setValue(0); self.prog.setFixedHeight(6)
-        self.status = QLabel("Bereit."); self.status.setObjectName("muted")
-        v.addLayout(row(self.status, "stretch")); v.addWidget(self.prog)
+        self.status = QLabel("Bereit."); self.status.setObjectName("muted"); self.status.setWordWrap(True)
+        v.addWidget(self.status); v.addWidget(self.prog)
         self.log = QPlainTextEdit(); self.log.setReadOnly(True); self.log.setMaximumHeight(170); self.log.hide(); v.addWidget(self.log)
         self.logbtn.toggled.connect(lambda on: (self.log.setVisible(on), self.logbtn.setText("Protokoll ▴" if on else "Protokoll ▾")))
     def pick(self):
@@ -883,13 +889,46 @@ class ChannelStrip(QFrame):
     def set_selected(self, on):
         self.setStyleSheet("ChannelStrip{background:%s;border:1px solid %s;border-radius:10px;}" % (C["card2"] if on else C["field"], C["acc_d"] if on else C["border"]))
 
+class ExportChoice(QWidget):
+    """Which files are written, as a plain choice: every track, one track and the rest, or an own selection. Only the last one shows the table with the check boxes.
+    The line below always names the files."""
+    changed = Signal()
+    def __init__(self, options):
+        super().__init__(); self.setStyleSheet("background:transparent;"); v = QVBoxLayout(self); v.setContentsMargins(0, 0, 0, 0); v.setSpacing(8)
+        self.group = QButtonGroup(self); self.radios = {}; self.wanted = None; self.combo = QComboBox(); self.combo.activated.connect(self._picked)
+        for key, text, tip in options:
+            rb = QRadioButton(text); rb.key = key; rb.setToolTip(tip); rb.toggled.connect(lambda on: on and self._switch()); self.group.addButton(rb); self.radios[key] = rb
+            v.addLayout(row(rb, self.combo)) if key == "one" else v.addWidget(rb)
+            if key == "one": self.combo.setToolTip(tip)
+        self.own = QWidget(); self.ol = QVBoxLayout(self.own); self.ol.setContentsMargins(26, 2, 0, 4); self.ol.setSpacing(8); v.addWidget(self.own)
+        self.files = QLabel(""); self.files.setObjectName("muted"); self.files.setWordWrap(True); v.addWidget(self.files)
+        self.radios[options[0][0]].setChecked(True); self._switch()
+    def _switch(self): self.combo.setEnabled(self.value() == "one"); self.own.setVisible(self.value() == "own"); self.changed.emit()
+    def _picked(self, *a): self.wanted = self.combo.currentData(); self.changed.emit()
+    def value(self): b = self.group.checkedButton(); return b.key if b else next(iter(self.radios))
+    def set(self, key):
+        if key in self.radios: self.radios[key].setChecked(True)
+    def one(self): return self.combo.currentData()
+    def set_items(self, items, possible=True):
+        """items: (key, label). The wanted track comes back when a later list has it again. possible: does 'one track and the rest' make sense here?"""
+        self.combo.clear()
+        for k, t in items: self.combo.addItem(t, k)
+        if self.wanted is not None: self.combo.setCurrentIndex(max(0, self.combo.findData(self.wanted)))
+        self.radios["one"].setVisible(possible); self.combo.setVisible(possible)
+        if not possible and self.value() == "one": self.set("all")
+    def tell(self, names, none, start="Es entsteht", more=""):
+        """names of the files; none: what is said without any."""
+        n = len(names); self.files.setText("%s %s: %s." % (start if n == 1 else start.replace("entsteht", "entstehen"), "1 Datei" if n == 1 else "%d Dateien" % n, ", ".join(names)) if n else none)
+        if more: self.files.setText((self.files.text()+" "+more).strip())
+
 class GroupGrid(QWidget):
-    """One line per role with two check boxes: 'nur' = a file with only this role, 'ohne' = a file with everything else."""
-    def __init__(self):
+    """One line per role with two check boxes: a file with only this role, and a file with everything else."""
+    changed = Signal()
+    def __init__(self, whole="Song"):
         super().__init__(); self.setStyleSheet("background:transparent;"); self.g = QGridLayout(self); self.g.setContentsMargins(0, 0, 0, 0)
         self.g.setHorizontalSpacing(0); self.g.setVerticalSpacing(3); self.g.setColumnStretch(0, 1); self.boxes = {}; self.lines = {}
-        for c, (t, tip) in enumerate((("nur", "Nur diese Spur in einer Datei. Klick: ganze Spalte an- oder abwählen"), ("ohne", "Alles außer dieser Spur in einer Datei. Klick: ganze Spalte an- oder abwählen")), 1):
-            b = QPushButton(t); b.setObjectName("ghost"); b.setFixedWidth(64); b.setToolTip(tip); b.setCursor(Qt.PointingHandCursor); b.clicked.connect(lambda _=False, c=c: self.toggle_column(c)); self.g.addWidget(b, 0, c)
+        for c, (t, tip) in enumerate((("Spur allein", "Nur diese Spur in einer Datei. Klick: ganze Spalte an- oder abwählen"), (whole+" ohne sie", "Alles außer dieser Spur in einer Datei. Klick: ganze Spalte an- oder abwählen")), 1):
+            b = QPushButton(t); b.setObjectName("ghost"); b.setMinimumWidth(104); b.setToolTip(tip); b.setCursor(Qt.PointingHandCursor); b.clicked.connect(lambda _=False, c=c: self.toggle_column(c)); self.g.addWidget(b, 0, c)
     def set_rows(self, rows, checked=()):
         """rows: (role, label, colour, key for 'nur', key for 'ohne' or None)."""
         for ws in self.lines.values():
@@ -899,7 +938,7 @@ class GroupGrid(QWidget):
             l = QLabel("●  " + label); l.color = color; l.setStyleSheet("color:%s;" % color); self.g.addWidget(l, r, 0); ws = [l]
             for c, key, tip in ((1, only, "Nur %s"), (2, without, "Alles außer %s")):
                 if key is None: continue
-                cb = QCheckBox(); cb.setChecked(key in checked); cb.setToolTip(tip % label); cb.setAccessibleName(tip % label); self.g.addWidget(cb, r, c, Qt.AlignCenter); self.boxes[key] = cb; ws.append(cb)
+                cb = QCheckBox(); cb.setChecked(key in checked); cb.setToolTip(tip % label); cb.setAccessibleName(tip % label); cb.toggled.connect(lambda _on: self.changed.emit()); self.g.addWidget(cb, r, c, Qt.AlignCenter); self.boxes[key] = cb; ws.append(cb)
             self.lines[role] = ws
         tame(self)
     def show_role(self, role, visible, enabled=True, tip=""):
@@ -913,6 +952,7 @@ class GroupGrid(QWidget):
 
 class GroupList(QWidget):
     """The custom export groups as check boxes with edit and delete buttons."""
+    changed = Signal()
     def __init__(self, edit, delete):
         super().__init__(); self.edit, self.delete = edit, delete; self.setStyleSheet("background:transparent;")
         self.lay = QVBoxLayout(self); self.lay.setContentsMargins(0, 0, 0, 0); self.lay.setSpacing(4)
@@ -924,11 +964,11 @@ class GroupList(QWidget):
         for i, g in enumerate(groups):
             n = len(g["members"]); have = sum(m in names for m in g["members"]); ok = have > 0
             cb = QCheckBox("%s  ·  %s%d Spur%s" % (g["name"], "%d von " % have if 0 < have < n else "", n, "" if n == 1 else "en")); cb.setChecked(bool(g.get("on", True))); cb.setEnabled(ok)
-            cb.toggled.connect(lambda on, g=g: g.__setitem__("on", on)); cb.setToolTip("\n".join(names.get(m) or mc.stem_label(m)+" – liefert das gewählte Modell nicht" for m in g["members"]) if ok else "Das gewählte Modell liefert keine dieser Spuren.")
+            cb.toggled.connect(lambda on, g=g: (g.__setitem__("on", on), self.changed.emit())); cb.setToolTip("\n".join(names.get(m) or mc.stem_label(m)+" – liefert das gewählte Modell nicht" for m in g["members"]) if ok else "Das gewählte Modell liefert keine dieser Spuren.")
             w = QWidget(); h = QHBoxLayout(w); h.setContentsMargins(0, 0, 0, 0); h.setSpacing(4); h.addWidget(cb, 1)
             h.addWidget(btn("Ändern", kind="ghost", slot=lambda _=False, i=i: self.edit(i)))
             h.addWidget(btn("", I["delete"], kind="ghost", tip="Gruppe löschen", slot=lambda _=False, i=i: self.delete(i))); self.lay.addWidget(w)
-        self.setVisible(bool(groups)); tame(self)
+        self.setVisible(bool(groups)); tame(self); self.changed.emit()
 
 def clean_groups(groups, allowed):
     """Custom groups from the settings file, without members that do not exist."""
@@ -1034,10 +1074,10 @@ class MixPage(Page):
         # ---- right column
         sa, rl = scroll_column(456); body.addWidget(sa); self.rsa = sa
         self.prof = QComboBox(); self.prof.setMinimumWidth(190); self.prof.currentIndexChanged.connect(self.on_profile)
-        pm = QPushButton("…"); pm.setFixedWidth(36); pm.setToolTip("Mix-Profile verwalten"); menu = QMenu(pm)
+        pm = more_btn(); pm.setToolTip("Mix-Profile verwalten"); menu = QMenu(pm)
         menu.addAction("Mix-Profil aus Songs anlernen …", self.learn); menu.addAction("Profil löschen", self.delete_profile); menu.addSeparator()
         menu.addAction("Profilordner öffnen", lambda: (os.makedirs(mx.MIX_DIR, exist_ok=True), open_folder(mx.MIX_DIR)))
-        pm.setMenu(menu); pm.setStyleSheet("QPushButton::menu-indicator{width:0;}")
+        pm.setMenu(menu); 
         rc = Card("Mix-Referenz"); rc.add(row(QLabel("Profil"), self.prof, pm, HelpDot("m_profile")))
         self.prof_info = QLabel(""); self.prof_info.setObjectName("faint"); self.prof_info.setWordWrap(True); rc.add(self.prof_info)
         self.learn_btn = btn("Aus Referenzsongs anlernen", I["learn"], slot=self.learn); rc.add(row(self.learn_btn, "stretch"))
@@ -1084,16 +1124,19 @@ class MixPage(Page):
         rl.addWidget(sc)
         # export of single tracks and track groups
         ec = Card("Zusätzlich exportieren", help_key="m_export")
-        self.save_parts = QCheckBox("Bearbeitete Einzelspuren (je Spur eine Datei)"); ec.add(self.save_parts)
-        gl = QLabel("Spurgruppen – mehrere Spuren zusammen in einer Datei, so wie sie im Mix klingen. „nur“ = allein diese Rolle, „ohne“ = alles andere."); gl.setObjectName("faint"); gl.setWordWrap(True); ec.add(gl)
-        self.custom_groups = {"tracks": [], "song": []}; self.grid = GroupGrid(); ec.add(self.grid)
+        self.what = ExportChoice((("none", "Nichts zusätzlich", "Keine Dateien für einzelne Rollen oder Gruppen."),
+                                  ("all", "Jede Rolle einzeln", "Für jede Rolle eine Datei, z. B. Gesang, Drums und Bass – so, wie sie im Mix klingen."),
+                                  ("one", "Eine Rolle und der Rest", "Zwei Dateien: die Rolle allein und der Mix ohne sie, z. B. „Gitarre“ und „Ohne Gitarre“."),
+                                  ("own", "Eigene Auswahl", "Einzelne Dateien ankreuzen oder mehrere Spuren zu einer Gruppe zusammenfassen.")))
+        self.save_parts = QCheckBox("Dazu jede Spur einzeln, fertig bearbeitet"); self.save_parts.setToolTip("Alle Spuren der Liste mit ihrer Bearbeitung, im Ordner „<Song> - Spuren“."); self.save_parts.toggled.connect(lambda _on: self.tell_files())
+        ec.add(self.what); ec.add(self.save_parts); ec.add(self.what.files)          # the line about the files stands below both
+        self.custom_groups = {"tracks": [], "song": []}; self.grid = GroupGrid("Mix"); self.what.ol.addWidget(self.grid)
         self.grid.set_rows([(r, mx.ROLE_DE[r], mx.ROLE_COLORS[r], r, mx.without_key(r)) for r in mx.GROUP_ROLES])
-        for key, cb in self.grid.boxes.items():
-            role, without = mx.GROUP_KEYS[key]; cb.setToolTip("„<Song> - %s.wav“" % (mx.without_name(role) if without else mc.safe_name(mx.ROLE_DE[role])))
-        self.g_roles = QCheckBox("Je Rolle eine Datei · alle Rollen auf einmal"); ec.add(self.g_roles); self.g_boxes = {**self.grid.boxes, "roles": self.g_roles}
-        self.g_custom = GroupList(self.edit_group, self.delete_group); ec.add(self.g_custom)
-        self.g_note = QLabel(""); self.g_note.setObjectName("faint"); self.g_note.setWordWrap(True); ec.add(self.g_note)
-        ec.add(row(btn("Eigene Gruppe …", I["add"], slot=lambda: self.edit_group(None)), "stretch"))
+        for key, cb in self.grid.boxes.items(): cb.setToolTip("„<Song> - %s.wav“" % self.group_name(key))
+        self.g_custom = GroupList(self.edit_group, self.delete_group); self.what.ol.addWidget(self.g_custom)
+        self.g_note = QLabel(""); self.g_note.setObjectName("faint"); self.g_note.setWordWrap(True); self.what.ol.addWidget(self.g_note)
+        self.what.ol.addLayout(row(btn("Eigene Gruppe …", I["add"], slot=lambda: self.edit_group(None)), "stretch"))
+        for w in (self.what, self.grid, self.g_custom): w.changed.connect(self.tell_files)
         rl.addWidget(ec); rl.addStretch(1)
         self.out = OutputBar(desktop_dir("Mix-Ausgabe"), "Mix erstellen")
         self.out.primary.clicked.connect(self.start); self.out.cancel.clicked.connect(self.stop); self.v.addWidget(self.out)
@@ -1161,7 +1204,7 @@ class MixPage(Page):
         else: self.reload_master_profiles()
     def reload_master_profiles(self):
         cur = self.mprof_want; self.mprof.clear(); pr = self.profile()          # the own choice comes back when a profile offers it again
-        if pr and pr.get("master"): self.mprof.addItem("Aus der Mix-Referenz (%.1f LUFS)" % pr["master"]["lufs"], "__mix__")
+        if pr and pr.get("master"): self.mprof.addItem("Mix-Referenz (%.1f LUFS)" % pr["master"]["lufs"], "__mix__")
         for n in mc.list_profiles(): self.mprof.addItem(n, n)
         i = self.mprof.findData(cur); self.mprof.setPlaceholderText("Profil wählen"); gone = i < 0 and cur not in (None, "__mix__")
         self.mprof.setCurrentIndex(-1 if gone else max(0, i)); self.mprof.setToolTip(gone_text(cur) if gone else "")
@@ -1466,8 +1509,15 @@ class MixPage(Page):
             names = short_names([os.path.splitext(os.path.basename(p))[0] for p in self.track_files])
             return [(os.path.normcase(os.path.abspath(p)), n, r) for p, n, r in zip(self.track_files, names, self.roles)]
         return [(r, mx.ROLE_DE[r], r) for r in mx.ROLES+["rest"]]
+    @staticmethod
+    def group_name(key): role, without = mx.GROUP_KEYS[key]; return mx.without_name(role) if without else mc.safe_name(mx.ROLE_DE[role])
+    def tell_files(self):
+        """Names the files that are written besides the mix."""
+        c = self.group_choice(); parts = self.save_parts.isChecked()
+        self.what.tell([self.group_name(k) for k in c["presets"] if k != "roles"]+[g["name"] for g in c["custom"]],
+                       "Zusätzlich entsteht für jede Rolle eine Datei." if "roles" in c["presets"] else "" if parts else "Keine zusätzlichen Dateien.", "Zusätzlich entsteht", "Dazu kommt jede Spur einzeln, fertig bearbeitet." if parts else "")
     def refresh_groups(self):
-        song = self.mode == "song"
+        song = self.mode == "song"; self.what.set_items([(r, mx.ROLE_DE[r]) for r in mx.GROUP_ROLES if self.role_usable(r)])
         for r in mx.GROUP_ROLES:
             on = self.role_usable(r); self.grid.show_role(r, not (song and r in mx.VOCAL_PARTS), on, "" if on else "Keine Spur hat diese Rolle.")
         self.g_custom.fill(self.custom_groups[self.mode], {k: n for k, n, _p in self.group_items()})
@@ -1485,7 +1535,9 @@ class MixPage(Page):
         self.refresh_groups()
     def group_choice(self):
         """What is exported besides the mix: dict(presets, custom) for mx.process_mix."""
-        return dict(presets=[k for k, cb in self.g_boxes.items() if cb.isChecked() and (k == "roles" or self.role_usable(mx.GROUP_KEYS[k][0]))],
+        w = self.what.value(); one = self.what.one()
+        if w != "own": return dict(presets=["roles"] if w == "all" else [one, mx.without_key(one)] if w == "one" and one else [], custom=[])
+        return dict(presets=[k for k, cb in self.grid.boxes.items() if cb.isChecked() and self.role_usable(mx.GROUP_KEYS[k][0])],
                     custom=[dict(name=g["name"], members=list(g["members"])) for g in self.custom_groups[self.mode] if g.get("on", True)])
     def selected_track_ids(self):
         items = self.group_items()
@@ -1503,7 +1555,7 @@ class MixPage(Page):
         if not d.exec(): return
         if g: g.update(name=d.result_name, members=d.result_members, on=True)
         else: gs.append(dict(name=d.result_name, members=d.result_members, on=True))
-        self.refresh_groups()
+        self.what.set("own"); self.refresh_groups()          # also from the menu of the track list
     def delete_group(self, i):
         gs = self.custom_groups[self.mode]
         if 0 <= i < len(gs): gs.pop(i); self.refresh_groups()
@@ -1587,7 +1639,7 @@ class MixPage(Page):
         return dict(mode=self.mode, profile=self.prof.currentData(), sliders={w.lab.text(): w.value() for w in (self.s_bal, self.s_tone, self.s_dyn, self.s_tr, self.s_wid, self.s_fx, self.s_maxeq, self.s_maxg, self.s_peak)},
                     master=self.do_master.isChecked(), mprof=self.mprof_want, preset=self.mpreset.currentData(), save_parts=self.save_parts.isChecked(),
                     song_ch=self.song_ch, out=self.out.dir.text(), bits=self.out.bits.value(),
-                    groups=[k for k, cb in self.g_boxes.items() if cb.isChecked()], song_groups=self.custom_groups["song"],
+                    groups=[k for k, cb in self.grid.boxes.items() if cb.isChecked()], what=self.what.value(), what_one=self.what.wanted, song_groups=self.custom_groups["song"],
                     tracks=[dict(path=p, role=r, ch=ch) for p, r, ch in zip(self.track_files, self.roles, self.channels)], song_name=self.song_name.text(),
                     track_groups=self.custom_groups["tracks"], songs=self.song_files)
     @staticmethod
@@ -1609,7 +1661,10 @@ class MixPage(Page):
             want = d.get("mprof"); self.mprof_want = mc.RENAMED.get(want, want) if isinstance(want, str) else None; self.reload_master_profiles(); j = self.mpreset.findData(d.get("preset")); self.mpreset.setCurrentIndex(max(0, j))
         def output():
             self.out.dir.setText(d.get("out", self.out.dir.text())); self.out.bits.set(d.get("bits", "24"))
-            for k, cb in self.g_boxes.items(): cb.setChecked(k in (d.get("groups") or ()))
+            had = d.get("groups") or (); self.what.wanted = d.get("what_one") if d.get("what_one") in mx.GROUP_ROLES else None
+            for k, cb in self.grid.boxes.items(): cb.setChecked(k in had)
+            groups = any(isinstance(g, dict) and g.get("on", True) for n in ("song_groups", "track_groups") for g in (d.get(n) if isinstance(d.get(n), list) else ()))
+            self.what.set(d.get("what") or ("own" if groups or any(k != "roles" for k in had) else "all" if "roles" in had else "none"))          # without "what": settings of 1.2.1 and older
         def channels(): self.song_ch = {k: self.clean_channel(v) for k, v in (d.get("song_ch") or {}).items()}
         def session():
             """The tracks and songs of the last session with roles, channels and groups."""
@@ -1660,10 +1715,10 @@ class MasterPage(Page):
         sa, rl = scroll_column(446); body.addWidget(sa)
         # target
         self.prof = QComboBox(); self.prof.setMinimumWidth(180); self.prof.currentTextChanged.connect(self.on_profile)
-        pm = QPushButton("…"); pm.setFixedWidth(36); pm.setToolTip("Profile verwalten")
+        pm = more_btn(); pm.setToolTip("Profile verwalten")
         menu = QMenu(pm); menu.addAction("Neues Profil anlernen …", self.learn_profile); menu.addAction("Profil löschen", self.delete_profile)
         menu.addSeparator(); menu.addAction("Profilordner öffnen", lambda: (os.makedirs(mc.USER_PROFILE_DIR, exist_ok=True), open_folder(mc.USER_PROFILE_DIR)))
-        pm.setMenu(menu); pm.setStyleSheet("QPushButton::menu-indicator{width:0;}")
+        pm.setMenu(menu); 
         tc = Card("Ziel")
         tc.add(row(QLabel("Profil"), self.prof, pm, HelpDot("profil")))
         self.prof_info = QLabel(""); self.prof_info.setObjectName("faint"); self.prof_info.setWordWrap(True); tc.add(self.prof_info)
@@ -1741,7 +1796,7 @@ class MasterPage(Page):
         pr = self.profile()
         if pr: self.prof_info.setText("%.1f LUFS · Breite %s · %s · aus %s Titel(n)" % (pr["lufs"], mc.width_text(pr["width"]), "Sample-Peak" if pr.get("peak_mode") == "sample" else "True Peak", pr.get("n", "?") or "Zielkurve"))
         else: self.prof_info.setText(self.prof_err or "")
-        self.preset.setItemText(0, "Wie Profil  (%.1f LUFS)" % pr["lufs"] if pr else "Wie Profil")
+        self.preset.setItemText(0, "Profil (%.1f LUFS)" % pr["lufs"] if pr else "Wie Profil")
         self.on_preset(); self.mark_stale(); self.refresh_spec()
     def on_preset(self, *a):
         k = self.preset.currentData(); custom = k == "custom"; pr = self.profile()
@@ -2337,8 +2392,8 @@ class TrackPage(Page):
         self.bprev = btn("Vorschau berechnen", I["preview"], slot=self.make_preview); self.prev_note = QLabel(""); self.prev_note.setObjectName("faint")
         ac.add(row(self.bprev, self.prev_note, "stretch")); left.addWidget(ac, 0); left.addStretch(1)
         sa, rl = scroll_column(460); body.addWidget(sa)
-        pm = QPushButton("…"); pm.setFixedWidth(36); menu = QMenu(pm); menu.addAction("Instrument-Profil anlernen …", self.learn); menu.addAction("Profil löschen", self.delete)
-        pm.setMenu(menu); pm.setStyleSheet("QPushButton::menu-indicator{width:0;}")
+        pm = more_btn(); menu = QMenu(pm); menu.addAction("Instrument-Profil anlernen …", self.learn); menu.addAction("Profil löschen", self.delete)
+        pm.setMenu(menu); 
         self.prof = QComboBox(); self.prof.setMinimumWidth(190); self.prof.currentTextChanged.connect(self.on_profile)
         pc = Card("Instrument-Profil"); pc.add(row(QLabel("Profil"), self.prof, pm, HelpDot("t_profile")))
         self.prof_info = QLabel(""); self.prof_info.setObjectName("faint"); self.prof_info.setWordWrap(True); pc.add(self.prof_info)
@@ -2597,22 +2652,31 @@ class StemsPage(Page):
                    btn("Entfernen", I["delete"], kind="ghost", slot=self.remove_sel), "stretch"))
         body.addWidget(fc, 1)
         sa, rl = scroll_column(440); body.addWidget(sa)
-        mc_ = Card("Modell", help_key="model"); self.models = QButtonGroup(self); self.mrows = {}
+        mc_ = Card("Modell", help_key="model"); self.models = QButtonGroup(self); self.mrows = {}; self.mload = {}; self.mwarn = {}
+        self.ai_box = QWidget(); ab = QVBoxLayout(self.ai_box); ab.setContentsMargins(0, 0, 0, 8); ab.setSpacing(8)          # without the AI part: what is missing, and the way to get it
+        self.ai_note = QLabel(""); self.ai_note.setWordWrap(True); ab.addWidget(self.ai_note)
+        self.ai_get = btn("KI-Trennung laden …", I["down"], kind="primary", slot=lambda: win.show_ai(self)); ab.addLayout(row(self.ai_get, "stretch")); mc_.add(self.ai_box)
         for key in ["auto"]+[k for k, v in mc.SEP_MODELS.items() if not v.get("internal")]:
             if key == "auto": title, sub = "Automatisch", "Beste Qualität, die in den freien Grafikspeicher passt"
             else:
                 m = mc.SEP_MODELS[key]; parts = m["label"].split(" · "); title = parts[0]; sub = " · ".join(parts[1:])
             rb = QRadioButton(title); rb.setStyleSheet("font-weight:600;"); self.models.addButton(rb); rb.key = key
-            info = QLabel(sub); info.setObjectName("muted"); info.setWordWrap(True)
-            dl = QLabel(""); dl.setObjectName("faint")
-            sub_box = QVBoxLayout(); sub_box.setContentsMargins(26, 0, 0, 4); sub_box.setSpacing(0); sub_box.addWidget(info); sub_box.addWidget(dl)
-            box = QVBoxLayout(); box.setSpacing(2); box.addWidget(rb); box.addLayout(sub_box)
-            mc_.add(box); self.mrows[key] = (rb, dl); rb.toggled.connect(self.on_model)
+            info = QLabel(sub); info.setObjectName("muted"); info.setWordWrap(True); rb.info = info
+            dl = QLabel(""); dl.setObjectName("faint"); warn = QLabel(""); warn.setWordWrap(True); warn.setStyleSheet("color:%s;font-size:8.5pt;" % C["warn"])
+            sub_box = QVBoxLayout(); sub_box.setContentsMargins(26, 0, 0, 4); sub_box.setSpacing(0)
+            sub_box.addWidget(info); sub_box.addWidget(dl); warn.setContentsMargins(26, 0, 0, 4)
+            load = btn("Laden", I["down"], kind="ghost", tip="Lädt dieses Modell jetzt. Sonst lädt Mixsmith es beim ersten Einsatz.", slot=lambda _=False, key=key: win.load_model(key, self))
+            left = QVBoxLayout(); left.setSpacing(2); left.addWidget(rb); left.addLayout(sub_box); box = QHBoxLayout(); box.setSpacing(6); box.addLayout(left, 1); box.addWidget(load, 0, Qt.AlignTop)
+            mc_.add(box); mc_.add(warn); self.mrows[key] = (rb, dl); self.mload[key] = load; self.mwarn[key] = warn; rb.toggled.connect(self.on_model)
+            if key == "auto": dl.hide(); warn.hide(); load.hide()
         self.mrows["auto"][0].setChecked(True); rl.addWidget(mc_)
         self.stc = Card("Was gespeichert wird", help_key="s_export"); self.stems = []; self.choice = {}; self.groups = []
-        gl = QLabel("„nur“ = diese Spur allein, „ohne“ = der ganze Song ohne sie."); gl.setObjectName("faint"); gl.setWordWrap(True); self.stc.add(gl)
-        self.grid = GroupGrid(); self.stc.add(self.grid); self.g_list = GroupList(self.edit_group, self.delete_group); self.stc.add(self.g_list)
-        self.stc.add(row(btn("Eigene Gruppe …", I["add"], slot=lambda: self.edit_group(None)), "stretch")); rl.addWidget(self.stc)
+        self.what = ExportChoice((("all", "Jede Spur einzeln", "Für jede Spur des Modells eine Datei."),
+                                  ("one", "Eine Spur und der Rest", "Zwei Dateien: die Spur allein und der ganze Song ohne sie, z. B. „Gitarre“ und „Ohne Gitarre“ zum Mitspielen."),
+                                  ("own", "Eigene Auswahl", "Einzelne Dateien ankreuzen oder mehrere Spuren zu einer Gruppe zusammenfassen."))); self.stc.add(self.what)
+        self.grid = GroupGrid(); self.g_list = GroupList(self.edit_group, self.delete_group); self.what.ol.addWidget(self.grid); self.what.ol.addWidget(self.g_list)
+        self.what.ol.addLayout(row(btn("Eigene Gruppe …", I["add"], slot=lambda: self.edit_group(None)), "stretch")); rl.addWidget(self.stc)
+        for w in (self.what, self.grid, self.g_list): w.changed.connect(self.tell_files)
         self.dev = QLabel(""); self.dev.setObjectName("muted"); self.dev.setWordWrap(True)
         gc = Card("Hardware", help_key="vram"); gc.add(self.dev)
         gc.add(row(btn("Aktualisieren", I["refresh"], kind="ghost", slot=self.refresh_dev), btn("Einstellungen", I["settings"], kind="ghost", slot=lambda: self.win.go("settings")), "stretch"))
@@ -2624,18 +2688,46 @@ class StemsPage(Page):
         b = self.models.checkedButton(); return b.key if b else "auto"
     def on_model(self, *a):
         if not hasattr(self, "grid"): return
-        k = self.model(); stems = mc.SEP_MODELS[mc.sep_plan("auto", refresh=False)["model"] if k == "auto" else k]["stems"] if mc.separation_available() else mc.SEP_MODELS["htdemucs_6s"]["stems"]
+        k = self.model(); have = mc.separation_available()
+        if k == "auto": k = mc.sep_plan("auto", refresh=False)["model"] if have else "htdemucs_6s"
+        stems = mc.SEP_MODELS[k]["stems"]
         if stems != self.stems:              # another model with other stems; the ticks are remembered per stem
             self.remember(); self.stems = list(stems)
             rows = [(t, mc.stem_label(t), mx.ROLE_COLORS.get(t, C["muted"]), t, None if "instrumental" in stems else "no_"+t) for t in stems]
-            self.grid.set_rows(rows, [key for r in rows for key, on in ((r[3], True), (r[4], False)) if key and self.choice.get(key, on)])
+            self.grid.set_rows(rows, [key for r in rows for key in (r[3], r[4]) if key and self.choice.get(key)])
             for t in stems:
                 self.grid.boxes[t].setToolTip("„<Song> - %s.wav“" % mc.stem_label(t))
                 if "no_"+t in self.grid.boxes: self.grid.boxes["no_"+t].setToolTip("„<Song> - %s.wav“" % mc.stem_label(t, True))
-            self.stem_boxes = {t: self.grid.boxes[t] for t in stems}; self.fill_groups()
+            self.what.set_items([(t, mc.stem_label(t)) for t in stems], "instrumental" not in stems); self.fill_groups()          # Gesang/Instrumental: every track is already the rest of the other
+        self.show_models()
+    def show_models(self):
+        """Each model: is it there, how far is its download, and can this computer use it?"""
+        fits = ai_setup.fits(); busy = self.win.ai_busy(); todo = self.win.ai_dialog().todo if busy else {}
         for key, (rb, dl) in self.mrows.items():
             if key == "auto": continue
-            dl.setText("✓ vorhanden" if mc.model_present(key) else "wird beim ersten Einsatz geladen (%d MB)" % mc.SEP_MODELS[key]["size_mb"])
+            there = mc.model_present(key); level, why = fits[key]
+            dl.setText("✓ vorhanden" if there else ("wird geladen … %d %%" % (todo[key]*100) if todo[key] else "wird gleich geladen") if key in todo else ""); dl.setVisible(bool(dl.text()))
+            self.mload[key].setVisible(not there and not busy); set_btn_text(self.mload[key], "Laden (%s)" % ai_setup.gb(ai_setup.models_size([key])))
+            self.mwarn[key].setText("⚠ "+why); self.mwarn[key].setVisible(level != "ok")
+    def show_ai_state(self):
+        """Without the AI part the models cannot be used: they are grey, and the download stands above them."""
+        have = mc.separation_available(); self.ai_box.setVisible(not have); set_btn_text(self.ai_get, self.win.ai_button())
+        self.ai_note.setText("Die KI-Trennung wird gerade geladen. Danach sind die Modelle wählbar." if self.win.ai_busy() else "Zum Zerlegen von Songs fehlt noch die KI-Trennung. Sobald sie geladen ist, sind die Modelle wählbar.")
+        if not have: self.dev.setText("Wird angezeigt, sobald die KI-Trennung installiert ist.")
+        self.show_models()
+        for rb, dl in self.mrows.values(): rb.setEnabled(have); rb.info.setObjectName("muted" if have else "faint"); rb.info.style().unpolish(rb.info); rb.info.style().polish(rb.info)
+    def export_choice(self):
+        """(tracks alone, song without these tracks, groups) that will be written."""
+        w = self.what.value(); one = self.what.one()
+        if w == "all": return list(self.stems), [], []
+        if w == "one": return [one], [one], []
+        keys = self.grid.checked()
+        return ([k for k in self.stems if k in keys], [k for k in self.stems if "no_"+k in keys],
+                [dict(name=g["name"], members=list(g["members"])) for g in self.groups if g.get("on", True) and any(m in self.stems for m in g["members"])])
+    def tell_files(self):
+        if not self.stems: return
+        want, without, groups = self.export_choice()
+        self.what.tell([mc.stem_label(t) for t in want]+[mc.stem_label(t, True) for t in without]+[g["name"] for g in groups], "Noch nichts ausgewählt.", "Je Song entsteht")
     def remember(self):
         self.choice.update({k: cb.isChecked() for k, cb in self.grid.boxes.items()})
     def fill_groups(self): self.g_list.fill(self.groups, {t: mc.stem_label(t) for t in self.stems})
@@ -2652,7 +2744,7 @@ class StemsPage(Page):
     def delete_group(self, i):
         if 0 <= i < len(self.groups): self.groups.pop(i); self.fill_groups()
     def refresh_dev(self):
-        if not mc.separation_available(): self.dev.setText("Die KI-Trennung ist noch nicht installiert. „Stems erstellen“ fragt, ob Mixsmith sie laden soll."); return
+        if not mc.separation_available(): self.show_ai_state(); return
         g = mc.gpu_info(refresh=True); plan = mc.sep_plan(self.model(), refresh=False)
         lines = []
         if g["ok"]: lines.append("%s · %.1f GB, davon %.1f GB frei" % (g["name"], g["total_gb"], g["free_gb"]))
@@ -2687,8 +2779,7 @@ class StemsPage(Page):
         it = self.table.item(r, 2); it.setText(text); it.setForeground(QColor(color or C["muted"]))
     def start(self):
         if not self.files: QMessageBox.information(self, "Stems", "Bitte zuerst Songs hinzufügen."); return
-        keys = self.grid.checked(); want = [k for k in self.stems if k in keys]; without = [k for k in self.stems if "no_"+k in keys]
-        groups = [dict(name=g["name"], members=list(g["members"])) for g in self.groups if g.get("on", True) and any(m in self.stems for m in g["members"])]
+        want, without, groups = self.export_choice()
         if not (want or without or groups): QMessageBox.information(self, "Stems", "Bitte mindestens eine Spur oder Gruppe auswählen."); return
         if not self.out.dir.text().strip(): QMessageBox.information(self, "Stems", "Bitte einen Ausgabeordner wählen."); return
         if not separation_ready(self, "Stems"): return
@@ -2727,7 +2818,7 @@ class StemsPage(Page):
     def stop(self):
         if self.cancel_ev: self.cancel_ev.set(); self.out.cancel.setEnabled(False); self.out.status.setText("Breche ab …")
     def state(self):
-        self.remember(); return dict(out=self.out.dir.text(), bits=self.out.bits.value(), model=self.model(), choice=self.choice, groups=self.groups)
+        self.remember(); return dict(out=self.out.dir.text(), bits=self.out.bits.value(), model=self.model(), choice=self.choice, groups=self.groups, what=self.what.value(), what_one=self.what.wanted)
     def restore(self, d):
         if not d: return
         def output(): self.out.dir.setText(d.get("out", self.out.dir.text())); self.out.bits.set(d.get("bits", "24"))
@@ -2735,6 +2826,11 @@ class StemsPage(Page):
             self.choice = {str(k): bool(v) for k, v in (d.get("choice") or {}).items()}
             for k, cb in self.grid.boxes.items():
                 if k in self.choice: cb.setChecked(self.choice[k])
+            self.what.wanted = d["what_one"] if isinstance(d.get("what_one"), str) else None
+            what = d.get("what") or ("own" if any(on == k.startswith("no_") for k, on in self.choice.items()) or d.get("groups") else "all")          # without "what": settings of 1.2.1 and older
+            if "what" not in d and what == "all":          # every track was ticked there, that is a choice of its own now
+                self.choice = {}; [cb.setChecked(False) for cb in self.grid.boxes.values()]
+            self.what.set(what)
         def groups(): self.groups = clean_groups(d.get("groups"), {t for m in mc.SEP_MODELS.values() for t in m["stems"]}); self.fill_groups()
         def model():
             if d.get("model") in self.mrows: self.mrows[d["model"]][0].setChecked(True)
@@ -2743,13 +2839,13 @@ class StemsPage(Page):
 # ---------------------------------------------------------------- Einstellungen
 class SettingsPage(Page):
     def __init__(self, win):
-        super().__init__("Einstellungen", "Grafikkarte, Zwischenspeicher, Verknüpfung und Programminfo.")
+        super().__init__("Einstellungen", "Grafikkarte, Zwischenspeicher, Updates und Programminfo.")
         self.win = win; s = win.settings
         sa, lay = scroll_column(); self.v.addWidget(sa, 1); sa.widget().setMaximumWidth(980)
         gc = Card("KI-Trennung & Grafikkarte", help_key="vram")
         self.gpu = QLabel(""); self.gpu.setObjectName("muted"); self.gpu.setWordWrap(True); gc.add(self.gpu)
         self.ai_get = btn("KI-Trennung laden …", I["down"], kind="primary", slot=lambda: win.show_ai(self)); self.ai_del = btn("KI-Trennung entfernen", I["delete"], kind="ghost", slot=self.remove_ai)
-        gc.add(row(self.ai_get, self.ai_del, "stretch"))
+        self.ai_models = btn("KI-Modelle laden …", I["down"], slot=lambda: win.show_ai(self)); gc.add(row(self.ai_get, self.ai_models, self.ai_del, "stretch"))
         self.cpu = QCheckBox("Nur CPU verwenden (Grafikkarte nicht belegen)"); self.cpu.setChecked(s.get("force_cpu", False)); gc.add(self.cpu)
         self.lim_on = QCheckBox("Grafikspeicher begrenzen"); self.lim_on.setChecked(bool(s.get("vram_limit")))
         self.lim = SliderRow("höchstens", 1.0, 16.0, float(s.get("vram_limit") or 3.0), 0.1, " GB")
@@ -2764,6 +2860,9 @@ class SettingsPage(Page):
         lay.addWidget(cc)
         ac = Card("Allgemein")
         self.open_after = QCheckBox("Ausgabeordner nach dem Export öffnen"); self.open_after.setChecked(s.get("open_after", True)); self.open_after.toggled.connect(self.apply); ac.add(self.open_after)
+        self.auto_upd = QCheckBox("Automatisch nach Updates suchen"); self.auto_upd.setChecked(s.get("auto_update", True)); self.auto_upd.toggled.connect(self.apply); ac.add(self.auto_upd)
+        self.auto_upd.setToolTip("Mixsmith ruft dafür die Nummer der neuesten Version von updates.kieselwerk.com ab. Übertragen wird sonst nichts.")
+        self.upd_btn = btn("Nach Updates suchen", I["refresh"], slot=lambda: win.look_for_update(True)); self.upd_note = QLabel(""); self.upd_note.setObjectName("muted"); self.upd_note.setWordWrap(True); ur = row(self.upd_btn, self.upd_note); ur.setStretch(1, 1); ac.add(ur)
         if not MAC: ac.add(row(btn("Desktop-Verknüpfung anlegen", I["export"], slot=self.shortcut), "stretch"))          # macOS: the app is in the Applications folder
         lay.addWidget(ac)
         ic = Card("Über")
@@ -2776,7 +2875,7 @@ class SettingsPage(Page):
     def apply(self, *a):
         mc.FORCE_CPU = self.cpu.isChecked(); mc.VRAM_LIMIT_GB = self.lim.value() if self.lim_on.isChecked() else None
         self.lim.setEnabled(self.lim_on.isChecked() and not self.cpu.isChecked()); self.lim_on.setEnabled(not self.cpu.isChecked())
-        s = self.win.settings; s["force_cpu"] = self.cpu.isChecked(); s["vram_limit"] = mc.VRAM_LIMIT_GB; s["open_after"] = self.open_after.isChecked()
+        s = self.win.settings; s["force_cpu"] = self.cpu.isChecked(); s["vram_limit"] = mc.VRAM_LIMIT_GB; s["open_after"] = self.open_after.isChecked(); s["auto_update"] = self.auto_upd.isChecked()
         if hasattr(self.win, "gpu_chip"): self.win.update_chip()
     def refresh(self):
         have = mc.separation_available(); self.ai_get.setVisible(not have); self.ai_del.setVisible(bool(mc.ai_info()) and not mc.ai_built_in())
@@ -2784,8 +2883,14 @@ class SettingsPage(Page):
             g = mc.gpu_info(refresh=True)
             self.gpu.setText(("%s · %.1f GB Grafikspeicher, %.1f GB frei." % (g["name"], g["total_gb"], g["free_gb"])) if g["ok"] else "Keine NVIDIA-Grafikkarte erkannt – die Trennung läuft auf der CPU.")
             if mc.ai_info().get("flavor", "").endswith("-cpu") and g["ok"] and not mc.ai_built_in(): self.gpu.setText("%s erkannt, geladen ist aber die KI-Trennung für den Prozessor. Zum Wechseln entfernen und neu laden." % g["name"])
-        else: self.gpu.setText("Die KI-Trennung ist noch nicht installiert. Sie zerlegt Songs in Gesang, Drums, Bass, Gitarre, Piano und Rest.")
+        self.show_ai_state()
         self.cache.setText("KI-Stems (für Mixing und Stem-Balance) werden je Song zwischengespeichert: %.0f MB belegt (höchstens 3 GB, ältere werden automatisch entfernt)." % mc.cache_size_mb())
+    def show_ai_state(self):
+        have = mc.separation_available(); self.ai_models.setVisible(have and (self.win.ai_busy() or any(not mc.model_present(k) for k in mc.SEP_MODELS)))
+        if have: set_btn_text(self.ai_models, "Fortschritt anzeigen" if self.win.ai_busy() else "KI-Modelle laden …"); return
+        set_btn_text(self.ai_get, self.win.ai_button())
+        self.gpu.setText("Die KI-Trennung wird gerade geladen." if self.win.ai_busy() else "Die KI-Trennung ist noch nicht installiert. Sie zerlegt Songs in Gesang, Drums, Bass, Gitarre, Piano und Rest."
+                         +(" Ein Teil ist schon geladen, das Laden geht dort weiter." if ai_setup.started() else ""))
     def remove_ai(self):
         if QMessageBox.question(self, "KI-Trennung entfernen", "Die KI-Trennung löschen? Das gibt mehrere hundert MB bis einige GB frei:\n%s\n\nProfile, Einstellungen und geladene Modelle bleiben. Sie lässt sich jederzeit neu laden." % mc.AI_DIR) != QMessageBox.Yes: return
         try: ai_setup.remove()
@@ -2803,42 +2908,163 @@ class SettingsPage(Page):
 
 # ============================================================== download of the AI part
 class AiDialog(QDialog):
-    """Downloads the AI separation (ai_setup.py). Stays open next to the main window, so that work can go on meanwhile."""
+    """Downloads the AI separation and its models (ai_setup.py). Stays open next to the main window or works in the background."""
     def __init__(self, win):
-        super().__init__(win); self.win = win; self.busy = False; self.ev = None; self.close_win = False
-        self.setWindowTitle("KI-Trennung laden"); self.setStyleSheet(QSS); self.setMinimumWidth(620)
+        super().__init__(win); self.win = win; self.busy = False; self.ev = None; self.percent = 0; self.todo = {}; self.quiet = False; self.soft = None
+        self.setStyleSheet(QSS); self.setMinimumWidth(640)
         v = QVBoxLayout(self); v.setContentsMargins(22, 18, 22, 18); v.setSpacing(12)
-        t = QLabel("KI-Trennung laden"); t.setObjectName("pageTitle"); t.setStyleSheet("font-size:15pt;font-weight:600;"); v.addWidget(t)
-        a = QLabel("Die KI-Trennung zerlegt Songs in Gesang, Drums, Bass, Gitarre, Piano und Rest. Mixsmith braucht sie, um Mix-Profile aus Songs anzulernen, fertige Songs neu zu mischen, "
-                   "Stems zu extrahieren und beim Mastering die Stem-Balance zu ändern."); a.setWordWrap(True); v.addWidget(a)
+        self.head = QLabel(""); self.head.setObjectName("pageTitle"); self.head.setStyleSheet("font-size:15pt;font-weight:600;"); v.addWidget(self.head)
+        self.about = QLabel(""); self.about.setWordWrap(True); v.addWidget(self.about)
+        self.box = QWidget(); b = QVBoxLayout(self.box); b.setContentsMargins(0, 4, 0, 4); b.setSpacing(6); self.mods = {}
+        t = QLabel("KI-Modelle"); t.setStyleSheet("font-weight:600;"); b.addLayout(row(t, "stretch", btn("Alle passenden", kind="ghost", slot=lambda: self.tick(None)), btn("Keine", kind="ghost", slot=lambda: self.tick(()))))
+        for k, m in mc.SEP_MODELS.items():
+            cb = QCheckBox(m["label"]); size = QLabel(""); size.setObjectName("muted"); warn = QLabel(""); warn.setWordWrap(True); warn.setStyleSheet("color:%s;font-size:8.5pt;margin-left:26px;" % C["warn"])
+            cb.toggled.connect(lambda _on: self.count()); b.addLayout(row(cb, "stretch", size)); b.addWidget(warn); self.mods[k] = (cb, size, warn)
+        n = QLabel("Angekreuzt ist, was zu Ihrem Rechner passt. Modelle mit Warnung laden Sie auf eigene Gefahr. Was hier fehlt, lädt Mixsmith beim ersten Einsatz."); n.setObjectName("faint"); n.setWordWrap(True); b.addWidget(n); v.addWidget(self.box)
         self.info = QLabel(""); self.info.setObjectName("muted"); self.info.setWordWrap(True); self.info.setTextInteractionFlags(Qt.TextSelectableByMouse); v.addWidget(self.info)
         self.prog = QProgressBar(); self.prog.setRange(0, 1000); self.prog.setFixedHeight(6); self.prog.setTextVisible(False); v.addWidget(self.prog)
         self.state = QLabel(""); self.state.setWordWrap(True); self.state.setMinimumHeight(36); self.state.setAlignment(Qt.AlignTop | Qt.AlignLeft); self.state.setTextInteractionFlags(Qt.TextSelectableByMouse); v.addWidget(self.state)
-        self.b_close = btn("Später", slot=self.reject); self.b_go = btn("Jetzt laden", I["down"], kind="primary", slot=self.start); v.addLayout(row("stretch", self.b_close, self.b_go))
+        self.b_close = btn("Später", slot=self.stop); self.b_go = btn("Jetzt laden", I["down"], kind="primary", slot=self.start)
+        self.b_hide = btn("Im Hintergrund laden", slot=self.hide); self.b_hide.hide(); v.addLayout(row("stretch", self.b_close, self.b_hide, self.b_go))
         dark_title(self); tame(self)
-    def prepare(self):
-        """Shows what would be downloaded for this computer."""
+    def prepare(self, models=None):
+        """Shows what can be downloaded for this computer. models: what is ticked, None = everything that suits it."""
         if self.busy: return
-        self.prog.setValue(0); self.prog.hide(); self.state.setText(""); set_btn_text(self.b_close, "Später"); self.b_go.show(); set_btn_text(self.b_go, "Jetzt laden"); self.b_go.setEnabled(True)
-        try:
-            p = ai_setup.plan(); self.info.setText("Ihr Rechner: %s.\nDownload: %s, kostenlos. Installiert belegt sie etwa %s in:\n%s" % (p["text"], ai_setup.gb(p["download"]), ai_setup.gb(p["disk"]), mc.AI_DIR))
-        except Exception as e: self.info.setText(str(e)); self.b_go.setEnabled(False)
-    def start(self):
+        have = mc.separation_available(); title = "KI-Modelle laden" if have else "KI-Trennung laden"; self.setWindowTitle(title); self.head.setText(title); self.problem = ""; self.soft = None
+        self.about.setText("Ein Modell lädt Mixsmith sonst beim ersten Einsatz. Hier laden Sie Modelle vorab, zum Beispiel für die Arbeit ohne Internet." if have else
+                           "Die KI-Trennung zerlegt Songs in Gesang, Drums, Bass, Gitarre, Piano und Rest. Mixsmith braucht sie, um Mix-Profile aus Songs anzulernen, fertige Songs neu zu mischen, "
+                           "Stems zu extrahieren und beim Mastering die Stem-Balance zu ändern.")
+        self.prog.setValue(0); self.prog.hide(); self.state.setText(""); set_btn_text(self.b_close, "Schließen" if have else "Später"); self.b_go.show(); self.b_hide.hide(); set_btn_text(self.b_go, "Jetzt laden"); self.box.setEnabled(True)
+        if not have:
+            try: self.soft = ai_setup.plan()
+            except Exception as e: self.problem = str(e)
+        self.fits = ai_setup.fits(refresh=True)
+        for k, (cb, size, warn) in self.mods.items():
+            there = mc.model_present(k); level, why = self.fits[k]; cb.setEnabled(not there); size.setText("✓ vorhanden" if there else ai_setup.gb(ai_setup.models_size([k]))); warn.setText("⚠ "+why); warn.setVisible(level != "ok")
+        self.tick(models); self.fit()
+    def fit(self):
+        """High enough for all lines: a window does not grow by itself when a text with line breaks gets longer."""
+        self.layout().activate(); w = max(self.width(), self.minimumWidth()); h = self.layout().totalHeightForWidth(w); self.setMinimumHeight(h)
+        if self.height() < h or not self.isVisible(): self.resize(w, h)
+    def tick(self, models):
+        for k, (cb, _s, _w) in self.mods.items(): cb.setChecked(not mc.model_present(k) and (self.fits[k][0] == "ok" if models is None else k in models))
+        self.count()
+    def chosen(self): return [k for k, (cb, _s, _w) in self.mods.items() if cb.isChecked() and cb.isEnabled()]
+    def count(self):
+        """Adds up what is ticked."""
+        if self.busy or not hasattr(self, "fits"): return
+        keys = self.chosen(); size = ai_setup.models_size(keys); p = self.soft; self.b_go.setEnabled(not self.problem and bool(p or keys))
+        if self.problem: self.info.setText(self.problem)
+        elif p:
+            self.info.setText("Ihr Rechner: %s.\nDownload: %s%s, kostenlos. Installiert belegt alles etwa %s in:\n%s%s" % (
+                p["text"], ai_setup.gb(p["download"]+size), " (davon Modelle: %s)" % ai_setup.gb(size) if size else "", ai_setup.gb(p["disk"]+size), mc.AI_DIR, "\n"+os.path.join(mc.USER_DIR, "models") if size else ""))
+        elif all(mc.model_present(k) for k in self.mods): self.info.setText("Alle Modelle sind geladen.")
+        else: self.info.setText("Download: %s, kostenlos, in:\n%s" % (ai_setup.gb(size), os.path.join(mc.USER_DIR, "models")) if keys else "Kein Modell ausgewählt.")
+        self.fit()
+    def start(self, *_a, quiet=False):
+        """quiet: the window stays closed unless something goes wrong (download button of one model)."""
         if self.busy or not self.b_go.isEnabled(): return
-        self.busy = True; self.ev = threading.Event(); self.b_go.hide(); self.prog.show(); set_btn_text(self.b_close, "Abbrechen"); self.state.setText("Verbinde …"); ev = self.ev
-        run_bg(self, lambda b: ai_setup.install(log=b.log.emit, progress=b.progress.emit, cancel=ev), self._done, self._fail, on_log=self._log, on_prog=lambda f: self.prog.setValue(int(f*1000)))
+        self.busy = True; self.quiet = quiet; self.ev = ev = threading.Event(); self.percent = 0; keys = self.chosen(); self.todo = {k: 0.0 for k in keys}; self.box.setEnabled(False)
+        self.b_go.hide(); self.b_hide.show(); self.prog.show(); set_btn_text(self.b_close, "Abbrechen"); self.state.setText("Verbinde …"); a = self.soft["download"] if self.soft else 0; w = a/max(1, a+ai_setup.models_size(keys))
+        def job(b):
+            if a: ai_setup.install(log=b.log.emit, progress=lambda f: b.progress.emit(f*w), cancel=ev); b.item.emit(None)
+            if keys: ai_setup.fetch_models(keys, log=b.log.emit, progress=lambda f: b.progress.emit(w+f*(1-w)), cancel=ev, on_model=lambda k, f: b.item.emit((k, f)))
+        run_bg(self, job, self._done, self._fail, on_log=self._log, on_prog=self._prog, on_item=self._item)
         self.win.update_chip()
-    def _log(self, t): self.state.setText(t+("\nSie können weiterarbeiten, das Laden läuft nebenher." if t.startswith("Lade") and not self.isModal() else ""))
+    def _item(self, it):
+        """The AI part is ready and the models follow (None), or the progress of one model."""
+        if it is None: self.soft = None; self.win.ai_changed()
+        else: self.todo[it[0]] = it[1]
+    def _log(self, t): self.state.setText(t+("\nSie können weiterarbeiten, der Fortschritt steht dann unten links im Hauptfenster." if t.startswith("Lade") else "")); self.fit()
+    def _prog(self, f):
+        self.prog.setValue(int(f*1000)); p = int(f*100)
+        if p != self.percent: self.percent = p; self.win.update_chip()
+    def _result(self, ok):
+        """Back from the background with the result, without taking the keyboard away. An open dialog would block this one: then only the main window tells it."""
+        self.busy = False; self.todo = {}; self.b_hide.hide(); set_btn_text(self.b_close, "Schließen"); self.win.ai_changed(); QApplication.alert(self.win, 3000)
+        if self.isVisible() or mc.CLOSING or (ok and self.quiet) or QApplication.activeModalWidget() is not None: return
+        self.setAttribute(Qt.WA_ShowWithoutActivating, True); self.show(); self.setAttribute(Qt.WA_ShowWithoutActivating, False)
     def _done(self, _f):
-        self.busy = False; self.state.setText("Fertig. Die KI-Trennung ist einsatzbereit. Die KI-Modelle (je 55 bis 700 MB) lädt Mixsmith beim ersten Einsatz."); set_btn_text(self.b_close, "Schließen"); self.win.ai_changed(); QApplication.alert(self, 3000)
+        rest = any(not mc.model_present(k) for k in mc.SEP_MODELS)
+        for k, (cb, size, _w) in self.mods.items():
+            if mc.model_present(k): size.setText("✓ vorhanden")
+        self.prog.setValue(1000); self.state.setText("Fertig. Die KI-Trennung ist einsatzbereit."+(" Die übrigen Modelle lädt Mixsmith beim ersten Einsatz." if rest else "")); self.fit(); self._result(True)
     def _fail(self, m):
-        self.busy = False; set_btn_text(self.b_close, "Schließen"); set_btn_text(self.b_go, "Weiter laden" if m == "Abgebrochen." else "Noch einmal versuchen"); self.b_go.show(); self.b_go.setEnabled(True)
-        self.state.setText("Abgebrochen. Was schon geladen ist, bleibt erhalten." if m == "Abgebrochen." else m); self.win.ai_changed()
+        stop = m == "Abgebrochen."; set_btn_text(self.b_go, "Weiter laden" if stop else "Noch einmal versuchen"); self.b_go.show(); self.box.setEnabled(True); self.b_go.setEnabled(True)
+        self.state.setText("Abgebrochen. Was schon geladen ist, bleibt erhalten." if stop else m); self.fit(); self._result(stop and self.quiet)
+    def stop(self):
+        if not self.busy: self.reject()
+        elif QMessageBox.question(self, "KI-Trennung laden", "Das Laden abbrechen? Was schon geladen ist, bleibt erhalten.") == QMessageBox.Yes and self.ev: self.ev.set()
     def reject(self):
-        if self.busy:
-            if QMessageBox.question(self, "KI-Trennung laden", "Das Laden abbrechen? Was schon geladen ist, bleibt erhalten.") == QMessageBox.Yes and self.ev: self.ev.set()
-            return
-        super().reject()
+        """Closing the window does not stop the download, only the button does."""
+        if self.busy: self.hide()
+        else: super().reject()
+    def closeEvent(self, e):
+        if self.busy: e.ignore(); self.hide()
+        else: super().closeEvent(e)
+
+# ============================================================== updates
+class UpdateDialog(QDialog):
+    """Shows what is new, downloads the update (update.py) and installs it. Can work in the background."""
+    def __init__(self, win, news):
+        super().__init__(win); self.win = win; self.news = news; self.busy = False; self.ev = None; self.percent = 0; self.file = None
+        self.setWindowTitle("Update"); self.setStyleSheet(QSS); self.setMinimumWidth(560)
+        v = QVBoxLayout(self); v.setContentsMargins(22, 18, 22, 18); v.setSpacing(12)
+        t = QLabel("%s %s" % (mc.APP_NAME, news["version"])); t.setObjectName("pageTitle"); t.setStyleSheet("font-size:15pt;font-weight:600;"); v.addWidget(t)
+        self.can = update.target() is not None; note = "Installiert ist die Version %s." % mc.APP_VERSION
+        a = QLabel(note+(" Der Download ist %s groß." % ai_setup.gb(news["groesse"]) if self.can else " Diese Fassung kann sich nicht selbst ersetzen. Die neue Version gibt es auf der Downloadseite.")); a.setObjectName("muted"); a.setWordWrap(True); v.addWidget(a)
+        for n in news.get("notizen") or ():
+            l = QLabel(n); l.setTextFormat(Qt.PlainText); l.setWordWrap(True); d = QLabel("•"); d.setStyleSheet("color:%s;" % C["amber"]); r = row(d, l, spacing=8); r.setStretch(1, 1); r.setAlignment(d, Qt.AlignTop); v.addLayout(r)
+        self.prog = QProgressBar(); self.prog.setRange(0, 1000); self.prog.setFixedHeight(6); self.prog.setTextVisible(False); self.prog.hide(); v.addWidget(self.prog)
+        self.state = QLabel("Einstellungen, Profile und die geladene KI-Trennung bleiben erhalten. Mixsmith startet danach neu."+(" Windows kann vorher um Erlaubnis fragen." if update.WIN else "") if self.can else ""); self.state.setWordWrap(True); self.state.setVisible(self.can); v.addWidget(self.state)
+        self.b_close = btn("Später", slot=self.stop); self.b_hide = btn("Im Hintergrund laden", slot=self.hide); self.b_hide.hide()
+        self.b_go = btn("Jetzt aktualisieren" if self.can else "Downloadseite öffnen", I["down"] if self.can else I["open"], kind="primary", slot=self.go); v.addLayout(row("stretch", self.b_close, self.b_hide, self.b_go))
+        dark_title(self); tame(self); self.fit()
+    fit = AiDialog.fit
+    def go(self):
+        if self.busy: return
+        if not self.can: QDesktopServices.openUrl(QUrl(update.PAGE)); self.accept(); return
+        if self.file: self.install(); return
+        self.busy = True; self.ev = ev = threading.Event(); self.percent = 0; self.b_go.hide(); self.b_hide.show(); self.prog.show(); set_btn_text(self.b_close, "Abbrechen"); self.say("Verbinde …")
+        run_bg(self, lambda b: update.fetch(self.news, log=b.log.emit, progress=b.progress.emit, cancel=ev), self._loaded, self._fail, on_log=self.say, on_prog=self._prog); self.win.show_update()
+    def say(self, t): self.state.setText(t); self.state.show(); self.fit()
+    def _prog(self, f):
+        self.prog.setValue(int(f*1000)); p = int(f*100)
+        if p != self.percent: self.percent = p; self.win.show_update()
+    def _idle(self, text, go):
+        self.busy = False; self.b_hide.hide(); self.b_go.show(); set_btn_text(self.b_go, go); set_btn_text(self.b_close, "Später"); self.say(text); self.win.show_update()
+    def _loaded(self, path):
+        self.file = path; here = self.isVisible(); self._idle("Das Update ist geladen und geprüft.", "Installieren und neu starten")
+        if here: self.install()          # still watching: nothing more to ask
+        else: self._back()
+    def _fail(self, m):
+        here = self.isVisible(); self._idle("Abgebrochen. Was schon geladen ist, bleibt erhalten." if m == "Abgebrochen." else m, "Weiter laden" if m == "Abgebrochen." else "Noch einmal versuchen")
+        if not here and m != "Abgebrochen.": self._back()
+    def _back(self):
+        QApplication.alert(self.win, 3000)
+        if mc.CLOSING or QApplication.activeModalWidget() is not None: return
+        self.setAttribute(Qt.WA_ShowWithoutActivating, True); self.show(); self.setAttribute(Qt.WA_ShowWithoutActivating, False)
+    def install(self):
+        why = self.win.at_work()
+        if why: self.say(why); return
+        self.busy = True; self.b_go.setEnabled(False); self.b_close.setEnabled(False); self.say("Das Update wird installiert …")
+        run_bg(self, lambda b: update.install(self.file), self._installed, lambda m: self._installed(False, m))
+    def _installed(self, ok, text="Das Update wurde nicht installiert. Mixsmith bleibt bei der jetzigen Version."):
+        self.b_go.setEnabled(True); self.b_close.setEnabled(True); self._idle("Mixsmith startet gleich neu." if ok else text, "Installieren und neu starten")
+        if not ok: return
+        self.hide()
+        if self.win.close(): QApplication.quit(); return
+        update.RESTART.clear(); self.say("Das Update wurde nicht installiert, weil Mixsmith noch gebraucht wird. Später geht es hier weiter." if update.WIN else "Die neue Version ist da. Sie läuft ab dem nächsten Start.")          # an export was started meanwhile, and it shall go on
+    def stop(self):
+        if not self.busy: self.reject()
+        elif self.ev: self.ev.set()
+    def reject(self):
+        """Closing the window does not stop the download, only the button does."""
+        if self.busy: self.hide()
+        else: super().reject()
+    def closeEvent(self, e):
+        if self.busy: e.ignore(); self.hide()
+        else: super().closeEvent(e)
 
 # ============================================================== tutorial video
 TUTORIAL = "Mixsmith-Tutorial.mp4"
@@ -2929,7 +3155,7 @@ class MainWindow(QMainWindow):
             bl = QHBoxLayout(b); bl.setContentsMargins(12, 0, 12, 0); bl.setSpacing(12)
             g = QLabel(I[glyph]); g.setStyleSheet(icon_css(12)); g.setAttribute(Qt.WA_TransparentForMouseEvents); t = QLabel(text); t.setAttribute(Qt.WA_TransparentForMouseEvents)
             bl.addWidget(g); bl.addWidget(t); bl.addStretch(1); b._g, b._t = g, t
-            self.nav.addButton(b, i); sv.addWidget(b); b.toggled.connect(lambda on, b=b: self._nav_style(b, on))
+            self.nav.addButton(b, i); sv.addWidget(b); b.toggled.connect(lambda on, b=b: self._nav_style(b, on)); self._nav_style(b, False)
             if key == "stems": sv.addStretch(1)
             page = globals()[cls](self); self.pages[key] = page; self.keys.append(key); self.stack.addWidget(page)
         tb = QPushButton(); tb.setObjectName("navBtn"); tb.setCursor(Qt.PointingHandCursor); tb.setMinimumHeight(42); tb.setToolTip("Kurzes Video (2½ Minuten): Mixi erklärt die wichtigsten Funktionen")
@@ -2938,8 +3164,12 @@ class MainWindow(QMainWindow):
         tt = QLabel("Tutorial ansehen"); tt.setStyleSheet("color:%s;" % C["muted"]); tt.setAttribute(Qt.WA_TransparentForMouseEvents)
         tl.addWidget(tg); tl.addWidget(tt); tl.addStretch(1); tb.clicked.connect(lambda: show_tutorial(self))
         sv.insertWidget(sv.count()-1, tb)
+        self.upd = QPushButton(); self.upd.setObjectName("navBtn"); self.upd.setCursor(Qt.PointingHandCursor); self.upd.setMinimumHeight(42); ul = QHBoxLayout(self.upd); ul.setContentsMargins(12, 0, 12, 0); ul.setSpacing(12)
+        ud = QLabel("●"); ud.setFixedWidth(16); ud.setAlignment(Qt.AlignCenter); ud.setStyleSheet("color:%s;font-size:12pt;" % C["amber"]); self.upd_text = QLabel(""); self.news = None; self._upd = None
+        for l in (ud, self.upd_text): l.setAttribute(Qt.WA_TransparentForMouseEvents); ul.addWidget(l)
+        ul.addStretch(1); self.upd.clicked.connect(self.open_update); self.upd.hide(); sv.insertWidget(sv.count()-1, self.upd)
         self.gpu_chip = QLabel(""); self.gpu_chip.setWordWrap(True); self.gpu_chip.setStyleSheet("color:%s;font-size:8.5pt;padding:8px 10px;background:%s;border:1px solid %s;border-radius:8px;" % (C["muted"], C["card"], C["border"]))
-        sv.insertWidget(sv.count()-1, self.gpu_chip)
+        self.gpu_chip.mousePressEvent = lambda e: None if mc.separation_available() and not self.ai_busy() else self.show_ai(); sv.insertWidget(sv.count()-1, self.gpu_chip)
         self.nav.idClicked.connect(lambda i: self.go(self.keys[i])); h.addWidget(side); h.addWidget(self.stack, 1)
         for key, p in self.pages.items(): p.restore(self.settings.get(key, {}))
         tame(self); start = self.settings.get("page", "mix"); self.go(start if start in self.pages else "mix")
@@ -2947,11 +3177,39 @@ class MainWindow(QMainWindow):
     def clean_settings(s):
         """Drops values of the wrong type (settings file edited by hand or damaged), so that the program always starts."""
         number = mc.is_number; flag = lambda v: isinstance(v, bool)
-        ok = dict(open_after=flag, maximized=flag, tutorial_offered=flag, asked_shortcut=flag, asked_ai=flag, last_dir=lambda v: isinstance(v, str), page=lambda v: isinstance(v, str), force_cpu=flag, vram_limit=lambda v: v is None or (number(v) and v > 0),
+        ok = dict(open_after=flag, maximized=flag, tutorial_offered=flag, asked_shortcut=flag, asked_ai=flag, auto_update=flag, last_dir=lambda v: isinstance(v, str), page=lambda v: isinstance(v, str), force_cpu=flag, vram_limit=lambda v: v is None or (number(v) and v > 0),
                   geometry=lambda v: isinstance(v, list) and len(v) == 4 and all(number(a) for a in v), **{k: (lambda v: isinstance(v, dict)) for k, _g, _t, _c in PAGES})
         s = {k: v for k, v in s.items() if k not in ok or ok[k](v)}
         if "geometry" in s: s["geometry"] = [int(v) for v in s["geometry"]]
         return s
+    # ---------------------------------------------------------------- updates
+    def watch_updates(self):
+        """After the start and then every four hours."""
+        t = QTimer(self); t.setInterval(4*3600*1000); t.timeout.connect(self.look_for_update); t.start(); QTimer.singleShot(8000, self.look_for_update); c = threading.Timer(30, update.tidy); c.daemon = True; c.start()          # right after an update the setup is still closing
+    def look_for_update(self, asked=False):
+        """asked: the button in the settings, the answer stands beside it. Otherwise only a newer version is shown."""
+        p = self.pages["settings"]
+        if not asked and (not self.settings.get("auto_update", True) or self.news): return
+        if self._upd is not None and self._upd.busy: self.open_update(); return
+        if asked: p.upd_btn.setEnabled(False); p.upd_note.setText("Sucht …")
+        def done(d):
+            p.upd_btn.setEnabled(True); p.upd_note.setText("Version %s ist da." % d["version"] if d else "Mixsmith ist auf dem neuesten Stand.")
+            if d and (self.news is None or d["version"] != self.news["version"]): self.news = d; self._upd = None
+            self.show_update()
+            if asked and d: self.open_update()
+        def fail(m): p.upd_btn.setEnabled(True); p.upd_note.setText(m if asked else "")
+        run_bg(self, lambda b: update.check(), done, fail)
+    def show_update(self):
+        d = self._upd; self.upd.setVisible(self.news is not None)
+        if self.news: self.upd_text.setText("Update: %d %%" % d.percent if d is not None and d.busy and not d.file else "Update bereit" if d is not None and d.file else "Update %s" % self.news["version"])
+    def open_update(self):
+        if self.news is None: return
+        if self._upd is None: self._upd = UpdateDialog(self, self.news)
+        self._upd.show(); self._upd.raise_(); self._upd.activateWindow()
+    def at_work(self):
+        """What has to be finished before the program may close for an update (text), or None."""
+        if any(getattr(getattr(p, "out", None), "running", False) for p in self.pages.values()): return "Es läuft noch ein Export. Danach lässt sich das Update installieren."
+        return "Die KI wird noch geladen. Danach lässt sich das Update installieren." if self.ai_busy() else None
     def fit_minimum(self):
         """Everything fits from 1280 x 720; on a smaller screen the window may be as small as that screen, the columns scroll then."""
         ag = self.screen().availableGeometry(); self.setMinimumSize(min(1280, ag.width()), min(720, ag.height()-40))
@@ -2974,12 +3232,21 @@ class MainWindow(QMainWindow):
         if key == "stems": self.pages["stems"].refresh_dev()
         if key == "master": self.pages["master"].reload_profiles()
         self.update_chip()
+    def ai_busy(self): return getattr(self, "_ai", None) is not None and self._ai.busy
+    def ai_button(self): return "Fortschritt anzeigen" if self.ai_busy() else "Weiter laden …" if ai_setup.started() else "KI-Trennung laden …"
     def ai_dialog(self):
         if getattr(self, "_ai", None) is None: self._ai = AiDialog(self)
         return self._ai
-    def show_ai(self, parent=None, start=False):
-        """Opens the download of the AI part: beside the window, or in front of an open dialog (which would block it otherwise)."""
-        d = self.ai_dialog(); d.prepare()
+    def load_model(self, key, parent=None):
+        """The download button of one model. Without the AI part it is of no use: then the window opens with this model ticked."""
+        if self.ai_busy(): return
+        if not mc.separation_available(): self.show_ai(parent, models=[key]); return
+        level, why = ai_setup.fits()[key]
+        if level != "ok" and QMessageBox.question(parent or self, "KI-Modell laden", "%s\n\n„%s“ trotzdem auf eigene Gefahr laden? Der Download ist %s groß." % (why, mc.SEP_MODELS[key]["label"].split(" · ")[0], ai_setup.gb(ai_setup.models_size([key])))) != QMessageBox.Yes: return
+        d = self.ai_dialog(); d.prepare([key]); d.start(quiet=True)
+    def show_ai(self, parent=None, start=False, models=None):
+        """Opens the download of the AI part and its models: beside the window, or in front of an open dialog (which would block it otherwise). models: what is ticked (None = all that suit this computer)."""
+        d = self.ai_dialog(); d.prepare(models)
         if start: QTimer.singleShot(0, d.start)
         front = QApplication.activeModalWidget()
         if front is not None and front is not d:
@@ -2990,7 +3257,10 @@ class MainWindow(QMainWindow):
         mc.ai_info(refresh=True); self.pages["settings"].refresh(); self.pages["stems"].refresh_dev(); self.pages["stems"].on_model(); self.pages["master"].on_stem_on(self.pages["master"].stem_on.isChecked())
         self.pages["mix"].build_strips(); self.update_chip()
     def update_chip(self):
-        if not mc.separation_available(): self.gpu_chip.setText("KI-Trennung: wird geladen …" if getattr(self, "_ai", None) is not None and self._ai.busy else "KI-Trennung: nicht installiert\n(laden unter Einstellungen)"); return
+        have = mc.separation_available(); busy = self.ai_busy(); self.gpu_chip.setCursor(Qt.ArrowCursor if have and not busy else Qt.PointingHandCursor)
+        for k in ("stems", "settings"): self.pages[k].show_ai_state()
+        if busy: self.gpu_chip.setText("%s %d %% geladen\n(anklicken für Details)" % ("KI-Modelle:" if have else "KI-Trennung:", self._ai.percent)); return
+        if not have: self.gpu_chip.setText("KI-Trennung: nicht installiert\n(zum Laden anklicken)"); return
         g = mc.gpu_info()
         if mc.FORCE_CPU: t = "KI-Trennung: CPU (Einstellung)"
         elif g["ok"]: t = "%s\n%.1f / %.1f GB frei" % (g["name"].replace("NVIDIA GeForce ", ""), g["free_gb"], g["total_gb"])
@@ -3032,8 +3302,9 @@ class MainWindow(QMainWindow):
         if busy and QMessageBox.question(self, mc.APP_NAME, "Es läuft noch ein Export. Abbrechen und %s beenden?" % mc.APP_NAME) != QMessageBox.Yes: e.ignore(); return
         ai = getattr(self, "_ai", None)
         if ai is not None and ai.busy:
-            if QMessageBox.question(self, mc.APP_NAME, "Die KI-Trennung wird noch geladen. Abbrechen und %s beenden?\nWas schon geladen ist, bleibt erhalten." % mc.APP_NAME) != QMessageBox.Yes: e.ignore(); return
+            if QMessageBox.question(self, mc.APP_NAME, "Die KI wird noch geladen. Abbrechen und %s beenden?\nWas schon geladen ist, bleibt erhalten." % mc.APP_NAME) != QMessageBox.Yes: e.ignore(); return
             ai.ev.set()
+        if self._upd is not None and self._upd.ev: self._upd.ev.set()          # goes on at the same place next time
         for p in self.pages.values():
             for ev in (getattr(p, "cancel_ev", None), getattr(p, "prev_ev", None)):
                 if ev: ev.set()
@@ -3097,6 +3368,7 @@ def run():
     def show():
         win.show(); win.place(); dark_title(win)
         if sp: sp.finish(win)
+        if mc.FROZEN: win.watch_updates()
         QTimer.singleShot(400, win.first_run)          # only now: questions behind the splash screen would not be seen
     if sp:
         timer = QTimer(); timer.setInterval(40)
@@ -3106,7 +3378,7 @@ def run():
         timer.timeout.connect(tick); timer.start(); app._splash_timer = timer
     else:
         show()
-    return app.exec()
+    code = app.exec(); update.restart(); return code
 
 if __name__ == "__main__":
     run()

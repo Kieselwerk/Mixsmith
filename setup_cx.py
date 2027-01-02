@@ -4,7 +4,7 @@ import re
 from cx_Freeze import setup, Executable
 
 build_exe_options = dict(
-    packages=["numpy", "scipy", "soundfile", "sounddevice", "pyloudnorm", "pedalboard", "PySide6", "audio_core", "ai_setup", "certifi", "mix_core", "mixsmith_gui"],
+    packages=["numpy", "scipy", "soundfile", "sounddevice", "pyloudnorm", "pedalboard", "PySide6", "audio_core", "ai_setup", "update", "certifi", "mix_core", "mixsmith_gui"],
     excludes=["numba", "llvmlite", "matplotlib", "torch", "torchaudio", "torchvision", "audio_separator", "onnxruntime", "onnx", "librosa",
               "PIL", "pandas", "IPython", "pytest", "test", "unittest", "tkinter", "pydoc_data"],
     include_files=[("ai_packages.json", "ai_packages.json"), ("audio_core.py", "ai_worker/audio_core.py"), ("profiles", "profiles"), ("README.md", "README.md"), ("LICENSE", "LICENSE"), ("LIZENZEN.md", "LIZENZEN.md"), ("logo.ico", "logo.ico"), ("logo.png", "logo.png")],

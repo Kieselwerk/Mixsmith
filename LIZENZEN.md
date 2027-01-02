@@ -45,7 +45,7 @@ Die Lizenztexte der Python-Bibliotheken liegen in den Programmdateien jeweils im
 
 ## KI-Modelle
 
-Die üblichen Pakete enthalten keine Modelle; nur dem Setup aus `python build.py full` liegt das Demucs-Modell **htdemucs_6s** (MIT, Meta AI) bei. Mixsmith lädt die Modelle beim ersten Einsatz über python-audio-separator aus den Quellen der jeweiligen Autoren in den Benutzerordner. Für diese Modelle gelten die Bedingungen ihrer Autoren:
+Die üblichen Pakete enthalten keine Modelle; nur dem Setup aus `python build.py full` liegt das Demucs-Modell **htdemucs_6s** (MIT, Meta AI) bei. Mixsmith lädt die Modelle auf Wunsch vorab oder beim ersten Einsatz aus den Quellen, die auch python-audio-separator nutzt, in den Benutzerordner. Für diese Modelle gelten die Bedingungen ihrer Autoren:
 
 | Modell | Autor | Wofür |
 |---|---|---|

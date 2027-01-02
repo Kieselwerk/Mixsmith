@@ -1,37 +1,8 @@
 # The window: export questions, session, damaged files, previews. Runs offscreen; message boxes are recorded and answered.
 from common import *
-import threading, traceback
 settings(dict(last_dir=5, vram_limit="viel", force_cpu="ja", geometry=["a", 1], page=3, mix=dict(profile=7, sliders=[1], tracks="x", song_ch=3, groups=4), master=dict(sliders=dict(x="y"), preset=[]), track=[1], stems=dict(choice=[1], groups=7)))
-import mixsmith_gui as G
-from PySide6.QtWidgets import *; from PySide6.QtCore import *
-class Stream:                                  # never touches the sound card
-    def __init__(self, **k): self.active = True
-    def start(self): pass
-    def stop(self): pass
-    def close(self): pass
-if G.sd: G.sd.OutputStream = Stream
-BOX = []; PRESS = ["Nummerieren"]; ERR = []
-for n in ("information", "warning", "critical"): setattr(QMessageBox, n, staticmethod(lambda *a, **k: BOX.append(str(a[2]))))
-QMessageBox.question = staticmethod(lambda *a, **k: (BOX.append(str(a[2])), QMessageBox.Yes)[1])
-def box_exec(self): BOX.append(self.text()); self._hit = next(b for b in self.buttons() if b.text() == PRESS[0]); return 0
-QMessageBox.exec = box_exec; QMessageBox.clickedButton = lambda self: self._hit
-sys.excepthook = lambda *e: (ERR.append("%s: %s" % (e[0].__name__, e[1])), traceback.print_exception(*e)); G.open_folder = lambda p: None
-app = QApplication.instance() or QApplication([]); app.setStyle(G.FastTips("Fusion")); app.setStyleSheet(G.QSS)
-def wait(f, s=60):
-    t = time.time()
-    while time.time()-t < s:
-        app.processEvents()
-        if f(): return True
-        time.sleep(0.01)
-    return False
-def spin(s=0.2): t = time.time(); wait(lambda: time.time()-t > s, s+1)
-old = traceback.print_exc; traceback.print_exc = lambda *a, **k: None          # restoring a damaged settings file reports on the console
-win = G.MainWindow(); traceback.print_exc = old; win.show(); spin(); win.settings["open_after"] = False; mix, ma, tr, st = (win.pages[k] for k in ("mix", "master", "track", "stems"))
+from gui import *
 check("Start trotz unbrauchbarer settings.json", win.isVisible() and isinstance(win.last_dir, str))
-OUT = os.path.join(D, "aus")
-for p in (mix, ma, tr, st): p.out.dir.setText(OUT)
-wavs = lambda d=OUT: sorted(n for n in os.listdir(d) if n.endswith(".wav")) if os.path.isdir(d) else []
-run = lambda p: (p.start(), wait(lambda: not p.out.running), spin(0.1))
 # --- Mixing: names, questions
 A = [put("Song A/Stems/%s.wav" % n, tone(90*(i+1), 4)) for i, n in enumerate(("Kick", "Bass", "Gitarre", "Vox"))]; mix.add_files(A); check("Songname aus dem Ordner über „Stems“", mix.song_name.text() == "Song A", mix.song_name.text())
 run(mix); first = wavs(); BOX.clear(); run(mix); check("Zweiter Export fragt und nummeriert", first == ["Song A - Mix.wav"] and wavs() == ["Song A (2) - Mix.wav", "Song A - Mix.wav"] and len(BOX) == 1, str(wavs())+str(BOX))
@@ -55,25 +26,12 @@ with open(bad, "wb") as f: f.write(b"kein Ton")
 ma.cur_stamp = None; run(ma); check("Kein Titel gelungen: Anzeige sagt das", ma.out.status.text().startswith("Nicht gelungen") and ma.out.prog.value() == 0, ma.out.status.text())
 # --- Folders
 BOX.clear(); e = os.path.join(D, "leer"); os.makedirs(e); G.folder_audio(win, e); check("Leerer Ordner: Meldung", any("keine Audiodateien" in b for b in BOX), str(BOX))
-# --- AI part: offered where it is needed, downloaded beside the window (the download itself: test_ai.py)
-have = mc.separation_available; on = [False]; mc.separation_available = lambda: on[0]; mc.ai_built_in = lambda: on[0]; G.ai_setup.plan = lambda: dict(flavor="win-cpu", text="Testrechner", download=3*10**8, disk=10**9); steps = []
-def fake(log=None, progress=None, cancel=None, flavor=None):
-    steps.append(1); log("Lade 10 MB von 300 MB"); progress(0.1)
-    while not cancel.is_set() and len(steps) < 2: time.sleep(0.01)
-    if cancel.is_set(): raise mc.Cancelled()
-    if len(steps) == 2: raise RuntimeError("Kein Netz")
-    on[0] = True
-G.ai_setup.install = fake; st.add_files(T); BOX.clear(); st.start(); spin(); d = win.ai_dialog(); check("Stems ohne KI: fragt und lädt", len(BOX) == 1 and "Jetzt laden" in BOX[0] and d.busy and d.isVisible() and not d.isModal() and not st.out.running and "geladen" in win.gpu_chip.text(), str(BOX))
-BOX.clear(); st.start(); spin(); check("Zweiter Klick startet nichts doppelt", not BOX and len(steps) == 1); d.reject(); wait(lambda: not d.busy, 5); check("Laden abbrechen", "Abgebrochen" in d.state.text() and d.b_go.isEnabled(), d.state.text())
-ERR0 = len(ERR); old = traceback.print_exc; traceback.print_exc = lambda *a, **k: None; d.start(); wait(lambda: not d.busy, 5); traceback.print_exc = old; check("Fehler beim Laden wird gezeigt", d.state.text() == "Kein Netz" and d.b_go.isVisible())
-d.start(); wait(lambda: not d.busy, 5); check("Fertig geladen: Seiten wissen es", "Fertig" in d.state.text() and "nicht installiert" not in win.gpu_chip.text() and "nicht installiert" not in st.dev.text()); d.reject(); check("Fenster schließt", not d.isVisible())
-on[0] = False; dlg = G.LearnMixDialog(mix); check("Mix-Profil anlernen ist ohne KI wählbar", dlg.go.isEnabled()); dlg.deleteLater(); st.clear() if hasattr(st, "clear") else None; mc.separation_available = have
 # --- Stems
 real = mc.extract_stems; ev = threading.Event(); mc.separation_problem = lambda: None; mc.separation_available = lambda: True; mc.sep_plan = lambda *a, **k: dict(model="htdemucs_6s", device="gpu", message="Test")
 def slow(src, dst, cancel=None, **k):
     while not cancel.is_set(): time.sleep(0.01)
     raise mc.Cancelled()
-mc.extract_stems = slow; st.stems = []; st.on_model(); st.out.primary.setEnabled(True); st.add_files(T); list(st.grid.boxes.values())[0].setChecked(True); st.start(); spin(); mid = [st.table.item(r, 2).text() for r in range(2)]; st.cancel_ev.set() if getattr(st, "cancel_ev", None) else None; wait(lambda: not st.out.running); end = [st.table.item(r, 2).text() for r in range(2)]; mc.extract_stems = real
+mc.extract_stems = slow; st.stems = []; st.on_model(); st.out.primary.setEnabled(True); st.add_files(T); st.what.set("all"); st.start(); spin(); mid = [st.table.item(r, 2).text() for r in range(2)]; st.cancel_ev.set() if getattr(st, "cancel_ev", None) else None; wait(lambda: not st.out.running); end = [st.table.item(r, 2).text() for r in range(2)]; mc.extract_stems = real
 check("Stems: wartende und abgebrochene Titel sind erkennbar", mid[1] == "wartet" and all("abgebrochen" in s for s in end), "%s -> %s" % (mid, end))
 # --- Track match: everything is kept
 saved = None; tr.s_str.set(60); tr.s_dyn.set(40) if hasattr(tr, "s_dyn") else None; tr.lufs_on.setChecked(True); tr.s_lufs.set(-20); saved = json.loads(json.dumps(tr.state())); t2 = w2.pages["track"]; t2.restore(saved)

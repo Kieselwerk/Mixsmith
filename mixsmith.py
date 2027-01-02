@@ -12,6 +12,7 @@ Mixsmith – Start, Kommandozeile und Trennungs-Worker.
   python mixsmith.py --extract-stems --model auto --out "C:\\Stems" song.wav
   python mixsmith.py --extract-stems --groups guitar,no_guitar --out "C:\\Stems" song.wav      (nur die Gitarre und der Song ohne Gitarre)
   python mixsmith.py --install-ai      (lädt die KI-Trennung nach; --remove-ai entfernt sie wieder)
+  Mixsmith --update                    (installiert die neueste Version und startet sie; nur mit den fertigen Paketen)
 
 Mix-Optionen: --balance --tone --dynamics --transients --stereo --fx (je 0..1) --peak-db -3 --master [--master-profile NAME] [--preset stream|…]
 Mastering-Optionen: --preset stream|apple|loud|club|cd --peak sample|true --ceiling -0.1 --lufs -11.4 --strength 1.0 --max-eq 9
@@ -86,6 +87,8 @@ def _cli(argv):
                                      "roles = je Rolle eine Datei. Mit --extract-stems: nur diese Dateien statt aller Spuren")
     ap.add_argument("--overwrite", action="store_true", help="vorhandene Ausgabedateien und Profile gleichen Namens ersetzen (sonst werden neue nummeriert)")
     ap.add_argument("--install-ai", action="store_true", help="KI-Trennung herunterladen und einrichten (je nach Rechner 0,3 bis 4 GB)"); ap.add_argument("--remove-ai", action="store_true", help="heruntergeladene KI-Trennung wieder entfernen")
+    ap.add_argument("--version", action="version", version="Mixsmith "+mc.APP_VERSION)
+    ap.add_argument("--update", action="store_true", help="nach einer neuen Version suchen, sie installieren und starten")
     ap.add_argument("--no-splash", action="store_true", help=argparse.SUPPRESS)
     a = ap.parse_args([re.sub(r"^-(\d+),(\d+)$", r"-\1.\2", s) for s in argv])            # "-11,4" would count as an unknown option
     width = lambda: (a.width, 0.0) if a.width in ("profil", "aus") else ("manuell", a.width)
@@ -107,6 +110,14 @@ def _cli(argv):
         keys = [k.strip() for k in (a.groups or "").split(",") if k.strip()]; bad = [k for k in keys if k not in possible]
         if bad: raise RuntimeError("Unbekannte Gruppe(n): %s – möglich sind %s" % (", ".join(bad), ", ".join(possible)))
         return keys
+    if a.update:
+        import update, ai_setup
+        d = update.check()
+        if d is None: print("Mixsmith %s ist auf dem neuesten Stand." % mc.APP_VERSION); return
+        print("Neu: Version %s (%s)" % (d["version"], ai_setup.gb(d["groesse"])))
+        if update.target() is None: raise RuntimeError("Diese Fassung kann sich nicht selbst ersetzen. Die neue Version gibt es hier: "+update.PAGE)
+        if not update.install(update.fetch(d, log=lambda t: None)): raise RuntimeError("Das Update wurde nicht installiert.")
+        print("Die neue Version wird eingespielt und startet dann.", flush=True); update.restart(); return
     if a.remove_ai:
         import ai_setup
         ai_setup.remove(); print("Die heruntergeladene KI-Trennung ist entfernt.")

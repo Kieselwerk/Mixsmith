@@ -34,7 +34,7 @@ python3 -c 'import venv, ensurepip' 2>/dev/null || { warn "Das Python-Modul venv
 python3 -c 'import ctypes.util, sys; sys.exit(0 if ctypes.util.find_library("portaudio") else 1)' || { warn "PortAudio fehlt – ohne sie gibt es keine Vorschau-Wiedergabe. Empfohlen:"; hint_packages; }
 
 mkdir -p "$DEST" "$BIN" "$APPS" "$ICONS"
-cp -r "$SRC"/ai_setup.py "$SRC"/ai_packages.json "$SRC"/audio_core.py "$SRC"/mix_core.py "$SRC"/mixsmith_gui.py "$SRC"/mixsmith.py "$SRC"/requirements.txt "$SRC"/README.md "$SRC"/LICENSE "$SRC"/LIZENZEN.md "$SRC"/logo.png "$SRC"/logo.ico "$SRC"/profiles "$DEST"/
+cp -r "$SRC"/update.py "$SRC"/ai_setup.py "$SRC"/ai_packages.json "$SRC"/audio_core.py "$SRC"/mix_core.py "$SRC"/mixsmith_gui.py "$SRC"/mixsmith.py "$SRC"/requirements.txt "$SRC"/README.md "$SRC"/LICENSE "$SRC"/LIZENZEN.md "$SRC"/logo.png "$SRC"/logo.ico "$SRC"/profiles "$DEST"/
 [ -d "$SRC/tutorial" ] && cp -r "$SRC/tutorial" "$DEST"/
 
 say "Python-Umgebung anlegen"

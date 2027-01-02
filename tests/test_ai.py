@@ -32,6 +32,28 @@ ev = threading.Event(); ev.set()
 try: A._fetch(item("zwei.whl"), down, got.append, ev); ok = False
 except mc.Cancelled: ok = True
 check("Abbrechen", ok)
+# --- models: each with its checksum, only what is missing, half a file does not count as a model
+base = "http://127.0.0.1:%d/" % srv.server_port; one, two = list(mc.SEP_MODELS)[:2]; files_, common_ = mc.MODEL_FILES, mc.MODEL_COMMON; whole = all(len(f["sha256"]) == 64 and f["size"] > 0 and f["url"].startswith("https://") for k in mc.SEP_MODELS for f in files_[k]) and all(len(f["sha256"]) == 64 and f["url"].startswith("https://") for f in common_)
+check("Jedes Modell hat Adresse, Größe und Prüfsumme", whole and set(files_) == set(mc.SEP_MODELS))
+for n in ("m1.ckpt", "m1.yaml", "m2.th", "liste.json"): FILES[n] = os.urandom(200000 if n[-1] != "n" else 300)
+mc.MODEL_COMMON = [item("liste.json")]; mc.MODEL_FILES = {k: [item("m1.ckpt"), item("m1.yaml")] if k == one else [item("m2.th")] for k in files_}; mods = os.path.join(mc.USER_DIR, "models"); mc.model_dir = mods if isinstance(getattr(mc, "model_dir", None), str) else getattr(mc, "model_dir", None)
+before = mc.model_present(one), A.models_size([one, two]); seen_ = []; logs = []; BROKEN[0] = 1; A.fetch_models([one, two], log=logs.append, progress=seen_.append, on_model=lambda k, f: seen_.append((k, f)))
+check("Modelle laden, trotz Abbruch der Verbindung", before == (False, 600000) and mc.model_present(one) and mc.model_present(two) and open(os.path.join(mods, "m1.ckpt"), "rb").read() == FILES["m1.ckpt"] and os.path.exists(os.path.join(mods, "liste.json")) and (one, 1.0) in seen_ and (two, 1.0) in seen_ and seen_[-1] == 1.0 and A.models_size([one, two]) == 0, str(before))
+SEEN.clear(); A.fetch_models([one, two], log=quiet); check("Vorhandene Modelle werden nicht noch einmal geladen", not SEEN)
+with open(os.path.join(mods, "m1.ckpt"), "r+b") as f: f.truncate(1000)
+half = mc.model_present(one); SEEN.clear(); A.fetch_models([one, two], log=quiet); check("Halbes Modell zählt nicht als vorhanden und wird ersetzt", not half and mc.model_present(one) and len([s_ for s_ in SEEN]) == 1, str(len(SEEN)))
+ev = threading.Event(); ev.set(); os.remove(os.path.join(mods, "m2.th"))
+try: A.fetch_models([two], log=quiet, cancel=ev); ok = False
+except mc.Cancelled: ok = True
+check("Modell laden abbrechen", ok and not mc.model_present(two)); use = A.shutil.disk_usage; A.shutil.disk_usage = lambda p: collections.namedtuple("U", "total used free")(10, 9, 10**5)
+try: A.fetch_models([two], log=quiet); msg = ""
+except RuntimeError as e: msg = str(e)
+A.shutil.disk_usage = use; check("Modelle: zu wenig Platz wird vorher gemeldet", "Zu wenig Platz" in msg, msg.replace("\n", " ")); mc.MODEL_FILES, mc.MODEL_COMMON = files_, common_
+# --- does this computer suit the models?
+keep_ = A.ram_gb, mc.gpu_info, mc.ai_info, mc.ai_built_in; info_ = dict(ok=True, name="T", total_gb=12, free_gb=11); mc.gpu_info = lambda refresh=False: info_; mc.ai_built_in = lambda: False; mc.ai_info = lambda refresh=False: dict(flavor=flavor_[0]); flavor_ = ["win-cu128"]; lv = lambda: {v[0] for v in A.fits().values()}; ram_ = [32.0]; A.ram_gb = lambda: ram_[0]
+big = lv(); info_ = dict(ok=False, name="", total_gb=0, free_gb=0); flavor_[0] = "win-cpu"; cpu_ = A.fits(); ram_[0] = 3.9; small = A.fits(); ram_[0] = 5.9; six = {k for k, v in A.fits().items() if v[0] == "no"}; ram_[0] = 7.8; eight = lv(); mc.FORCE_CPU = True; forced = A.fits(); mc.FORCE_CPU = False
+check("Jedes Modell hat seinen eigenen Speicherbedarf", six == {"htdemucs_ft"} and "etwa 5 GB" in small["drumsep"][1] and "etwa 6 GB" in small["htdemucs_6s"][1], str(six)); check("Warnungen passen zum Rechner", big == {"ok"} and cpu_["htdemucs_6s"][0] == "ok" and cpu_["bs_roformer_sw"][0] == "slow" and {v[0] for v in small.values()} == {"no"} and "4 GB vorhanden" in small["htdemucs_6s"][1] and "no" not in eight and "Nur CPU" in forced["bs_roformer_sw"][1], str((big, cpu_["bs_roformer_sw"], small["htdemucs_6s"], eight)))
+A.ram_gb, mc.gpu_info, mc.ai_info, mc.ai_built_in = keep_
 # --- choice of the version
 A.platform = collections.namedtuple("P", "machine mac_ver")(lambda: "AMD64", lambda: ("", None, None)); A.MAC = False; mc.gpu_info = lambda refresh=False: dict(ok=True, name="Testkarte", total_gb=8, free_gb=8)
 def pick(nv, win=True): A.WIN = win; A._nvidia = lambda: nv; return A.choose()[0]

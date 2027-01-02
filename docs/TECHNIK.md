@@ -26,7 +26,7 @@ Das Profil speichert außerdem das Mastering der Referenz (Lautheit, Spektrum, B
 
 **4. Mix erstellen**: `<Song> - Mix.wav` (Spitzenpegel einstellbar, Standard −3 dBTP), optional `<Song> - Master.wav` (Mastering der Referenz oder ein Mastering-Profil + Plattform), dazu `Mix-Protokoll.csv`. Unter „Zusätzlich exportieren“:
 - die bearbeiteten Einzelspuren (`<Song> - Spuren/`),
-- **Spurgruppen** (`<Song> - Gruppen/<Song> - <Gruppe>.wav`): je Rolle „nur“ (allein diese Rolle, z. B. `Gitarre`) und „ohne“ (alles andere, z. B. `Ohne Gitarre`; ohne Gesang heißt `Instrumental`, ohne Hauptgesang `Playback ohne Hauptgesang`), alle Rollen auf einmal – und eigene Gruppen aus beliebig ausgewählten Spuren (Spuren in der Liste markieren → Rechtsklick → „Als Exportgruppe …“). Jede Gruppe ist die Summe ihrer Spuren genau wie im Mix (Bearbeitung, Balance, Fader, Panorama, Stumm/Solo, gleicher Pegel): „nur“ + „ohne“ ergeben wieder den Mix. Gruppen werden nicht gemastert. Hauptgesang und Backings gibt es nur bei Einzelspuren – die KI-Trennung eines Rohmixes liefert den Gesang als Ganzes; eigene Gruppen bestehen dort aus den getrennten Rollen und gelten für alle Songs der Liste.
+- **Spurgruppen** (`<Song> - Gruppen/<Song> - <Gruppe>.wav`): „Jede Rolle einzeln“, „Eine Rolle und der Rest“ (z. B. `Gitarre` und `Ohne Gitarre`) oder „Eigene Auswahl“ (beides für jede Rolle; ohne Gesang heißt `Instrumental`, ohne Hauptgesang `Playback ohne Hauptgesang`), dort auch eigene Gruppen aus beliebig ausgewählten Spuren (Spuren in der Liste markieren → Rechtsklick → „Als Exportgruppe …“). Jede Gruppe ist die Summe ihrer Spuren genau wie im Mix (Bearbeitung, Balance, Fader, Panorama, Stumm/Solo, gleicher Pegel): eine Rolle und der Rest ergeben zusammen wieder den Mix. Gruppen werden nicht gemastert. Hauptgesang und Backings gibt es nur bei Einzelspuren – die KI-Trennung eines Rohmixes liefert den Gesang als Ganzes; eigene Gruppen bestehen dort aus den getrennten Rollen und gelten für alle Songs der Liste.
 
 **Wie gemischt wird**
 Dynamik heißt: Der Crest-Faktor (Abstand zwischen Spitzen und mittlerem Pegel) der Rolle soll dem der Referenz entsprechen. Pausen zählen beim mittleren Pegel nicht mit, sonst wirkte eine Spur mit wenigen Einsätzen dynamischer, als sie ist. Zuerst versucht das ein sanfter Kompressor (1,5:1 bis 8:1); reicht er nicht, weil einzelne Anschläge herausstehen, senkt ein zweiter mit 2 ms Vorlauf nur die Spitzen ab. Nach jedem Schritt wird neu gemessen, die Einstellung mit dem kleinsten Abstand gewinnt. Ist die eigene Spur schon dichter als die Referenz, bleibt sie, wie sie ist. An 16 echten Spuren gemessen sank der Abstand zur Referenz so von 3,1 auf 0,2 dB.
@@ -95,9 +95,25 @@ Mastering, Spur-Angleich und Stems wie bisher: `--profile`, `--learn`, `--learn-
 ## Dateien
 
 - Prüfungen: `tests/` (`python tests/run.py`).
+- Updates: `update.py` holt `<Programm>/neueste.json` und die Signatur dazu von `updates.kieselwerk.com` (statische Dateien bei Cloudflare), prüft sie mit dem eingebauten Ed25519-Schlüssel, lädt das Paket in Teilen von höchstens 20 MB (SHA-256 je Teil, SHA-512 für das Ganze) in den Ordner `update` neben der KI-Trennung und ersetzt das Programm: unter Windows mit dem Setup (`/SILENT /UPDATE=…`), beim AppImage und auf dem Mac durch Austausch der Datei beziehungsweise der App. Programme in der Ablage: `mixsmith-windows`, `mixsmith-linux`, `mixsmith-mac-arm`, `mixsmith-mac-intel`.
 - KI-Trennung: `ai_setup.py` lädt auf Wunsch ein eigenes Python (3.12) mit PyTorch, audio-separator und ffmpeg in den Benutzerordner (Windows: `%LOCALAPPDATA%\Mixsmith\ki`, sonst Unterordner `ki` der Benutzerdaten). `ai_packages.json` legt für jedes System die Dateien mit Adresse, SHA-256 und Größe fest, `packaging/make_ai_packages.py` erzeugt sie. Die Trennung läuft als eigener Prozess mit diesem Python, der dafür nur `audio_core.py` braucht.
 - Quelltext: `audio_core.py` (Messung, Mastering-Kette, Spur-Angleich, KI-Trennung, Effektanalyse), `mix_core.py` (Mix-Profile, Mischpult, Referenz-Mix), `mixsmith_gui.py` (Oberfläche), `mixsmith.py` (Start, Kommandozeile, Trennungs-Worker), `make_logo.py`, `build.py`.
 - Benutzerdaten: `%APPDATA%\Mixsmith` (Windows), `~/.local/share/Mixsmith` (Linux), `~/Library/Application Support/Mixsmith` (macOS) – Mastering-, Instrument- und Mix-Profile (`mix_profiles`), Einstellungen, Zwischenspeicher, Modell-Downloads.
+
+## KI-Modelle auf dem Prozessor
+
+Ohne passende Grafikkarte trennt die KI auf dem Prozessor. Ab wann Mixsmith dabei vor zu wenig Arbeitsspeicher warnt, beruht auf eigenen Messungen:
+
+| Modell | Spitze bei 4 Minuten | Warnung unter | Dauer |
+|---|---|---|---|
+| Demucs v4 | 3,4 GB | 6 GB | 0,3× Songlänge |
+| BS-RoFormer SW | 3,6 GB* | 6 GB | 2,5× |
+| Demucs v4 fine-tuned | 4,5 GB* | 7 GB | 2× |
+| BS-RoFormer Viperx | 3,4 GB* | 6 GB | 5× |
+| DrumSep | 2,5 GB* | 5 GB | 1× |
+| De-Echo | 3,7 GB* | 6 GB | 0,5× |
+
+\* aus Messungen mit bis zu 2 oder 3 Minuten hochgerechnet. Die Schwelle enthält etwa 2,5 GB für Betriebssystem und Mixsmith. Die Dauer gilt für einen Prozessor mit 16 Threads, mit weniger Kernen dauert es länger.
 
 ## Tutorial-Video
 

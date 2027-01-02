@@ -4,7 +4,7 @@
 
 #define AppName "Mixsmith"
 #ifndef AppVersion
-  #define AppVersion "1.2.1"
+  #define AppVersion "1.2.2"
 #endif
 #define AppPublisher "Kieselwerk"
 #define AppExe "Mixsmith.exe"
@@ -91,8 +91,12 @@ Name: "{autodesktop}\{#AppName}"; Filename: "{app}\{#AppExe}"; Tasks: desktopico
 Filename: "{app}\{#AppExe}"; Parameters: "--ai-setup"; Description: "Mixsmith jetzt starten und die KI-Trennung laden"; Flags: nowait postinstall skipifsilent; Tasks: ki
 Filename: "{app}\{#AppExe}"; Description: "Mixsmith jetzt starten"; Flags: nowait postinstall skipifsilent; Tasks: not ki
 
+; update from inside the program: start the new version again, without administrator rights
+Filename: "{app}\{#AppExe}"; Flags: nowait runasoriginaluser skipifnotsilent; Check: IsUpdate
+
 [UninstallDelete]
-; the AI separation that the program downloaded; profiles, settings and models in %APPDATA%\Mixsmith stay
+; the AI separation and updates that the program downloaded; profiles, settings and models in %APPDATA%\Mixsmith stay
+Type: filesandordirs; Name: "{localappdata}\Mixsmith\update"
 Type: filesandordirs; Name: "{localappdata}\Mixsmith\ki"
 Type: dirifempty; Name: "{localappdata}\Mixsmith"
 
@@ -100,6 +104,33 @@ Type: dirifempty; Name: "{localappdata}\Mixsmith"
 { Kieselwerk colours (TColor is $00BBGGRR): sand #EFEBE4, petrol #256C70, graphite #1F2422, light petrol #BFD3D2 }
 const
   Sand = $00E4EBEF; Petrol = $00706C25; Graphit = $0022241F; PetrolHell = $00D2D3BF;
+
+{ /UPDATE=<file>: started by Mixsmith itself. The file tells the program that it may close now; then wait until it is gone. }
+function IsUpdate: Boolean;
+begin
+  Result := ExpandConstant('{param:UPDATE|}') <> '';
+end;
+
+function PrepareToInstall(var NeedsRestart: Boolean): String;
+var
+  I: Integer; Exe: String; S: TFileStream;
+begin
+  Result := '';
+  if not IsUpdate then Exit;
+  SaveStringToFile(ExpandConstant('{param:UPDATE|}'), 'bereit', False);
+  Exe := ExpandConstant('{app}\{#AppExe}');
+  for I := 1 to 240 do begin
+    if not FileExists(Exe) then Exit;
+    try
+      S := TFileStream.Create(Exe, fmOpenReadWrite or fmShareExclusive);
+      S.Free;
+      Exit;
+    except
+      Sleep(250);
+    end;
+  end;
+  Result := 'Mixsmith ist noch geöffnet. Bitte schließe es und starte das Update noch einmal.';
+end;
 
 procedure InitializeWizard;
 begin

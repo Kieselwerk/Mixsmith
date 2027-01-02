@@ -76,6 +76,35 @@ def plan():
 
 def gb(n): return ("%.1f GB" % (n/1e9)).replace(".", ",") if n >= 0.95e9 else "%d MB" % round(n/1e6, -1)
 
+def ram_gb():
+    """Memory of this computer in GB, 0 = unknown."""
+    try:
+        if WIN:
+            import ctypes
+            class S(ctypes.Structure): _fields_ = [("n", ctypes.c_ulong), ("load", ctypes.c_ulong)]+[(k, ctypes.c_ulonglong) for k in "total free page_total page_free virtual_total virtual_free extra".split()]
+            s = S(n=ctypes.sizeof(S)); ctypes.windll.kernel32.GlobalMemoryStatusEx(ctypes.byref(s)); return s.total/2**30
+        return os.sysconf("SC_PHYS_PAGES")*os.sysconf("SC_PAGE_SIZE")/2**30
+    except Exception: return 0.0
+
+_FLAVOR = {}
+def fits(refresh=False):
+    """How well each model suits this computer: key -> (level, text). "ok"; "slow" = only the processor can do it, and it needs long; "no" = too little memory."""
+    full = mc.ai_built_in(); flavor = mc.ai_info().get("flavor")
+    if not full and not flavor:          # not installed yet: the version that would be chosen
+        if refresh or not _FLAVOR:
+            try: _FLAVOR["f"] = choose()[0]
+            except RuntimeError: _FLAVOR["f"] = ""
+        flavor = _FLAVOR["f"]
+    g = mc.gpu_info(); card = g["ok"] and not mc.FORCE_CPU and (full or "cu12" in flavor or flavor == "mac-arm"); ram = ram_gb(); out = {}
+    have = g["total_gb"]*0.5 if MAC else g["total_gb"]-0.6          # the rest is taken by the system
+    if mc.VRAM_LIMIT_GB: have = min(have, float(mc.VRAM_LIMIT_GB))
+    for k, m in mc.SEP_MODELS.items():
+        if card and have >= m["tiers"][-1][2]: out[k] = ("ok", ""); continue
+        if 0 < ram < m["ram_gb"]-0.7: out[k] = ("no", "Zu wenig Arbeitsspeicher: %d GB vorhanden, etwa %d GB nötig. Die Trennung kann abbrechen." % (round(ram), m["ram_gb"])); continue          # the system reports a little less than is built in
+        why = "Eingestellt ist „Nur CPU“" if mc.FORCE_CPU else "Die Grafikkarte hat zu wenig Speicher (%s GB nutzbar, %s GB nötig)" % tuple(("%.1f" % max(0, v)).replace(".", ",") for v in (have, m["tiers"][-1][2])) if card else "Keine passende Grafikkarte gefunden"
+        out[k] = ("slow", "%s. Auf dem Prozessor %s." % (why, m["cpu_speed"])) if m["cpu_speed"].startswith("langsam") else ("ok", "")
+    return out
+
 def _context():
     import ssl
     ctx = ssl.create_default_context()
@@ -149,6 +178,40 @@ def _remove(path):
         time.sleep(0.4)
     raise RuntimeError("Der Ordner lässt sich nicht löschen, wahrscheinlich läuft noch eine Trennung:\n%s" % path)
 
+def _meter(total, log, progress, what="", share=1.0):
+    """Returns step(bytes): counts what has arrived and reports it at most every 0.4 s."""
+    st = dict(got=0, base=None, said=0.0)
+    def step(n):
+        st["got"] += n; now = time.time()
+        if st["base"] is None: st["base"] = (now, st["got"])
+        if now-st["said"] < 0.4 and st["got"] < total: return
+        st["said"] = now; t0, g0 = st["base"]; rate = (st["got"]-g0)/max(now-t0, 1e-3); left = (total-st["got"])/rate if rate > 0 and now-t0 > 3 else None
+        progress(share*min(1.0, st["got"]/total))
+        log("Lade %s%s von %s%s" % (what, gb(st["got"]), gb(total), "" if left is None else " · noch etwa %d min" % math.ceil(left/60) if left > 75 else " · gleich geladen"))
+    return step
+
+def models_size(keys):
+    """Bytes that are still to be downloaded for these models."""
+    return sum(f["size"] for k in keys if not mc.model_present(k) for f in mc.MODEL_FILES[k])
+
+def fetch_models(keys, log=print, progress=None, cancel=None, on_model=None):
+    """Downloads models into the folder of the user, each file with its checksum. Goes on where an interrupted download stopped. on_model(key, 0..1) reports each model."""
+    keys = [k for k in keys if not mc.model_present(k)]; total = models_size(keys); progress = progress or (lambda f: None); on_model = on_model or (lambda k, f: None)
+    if not keys: progress(1.0); return
+    folder = os.path.join(mc.USER_DIR, "models"); os.makedirs(folder, exist_ok=True); free = shutil.disk_usage(folder).free
+    there = sum(os.path.getsize(p) for k in keys for f in mc.MODEL_FILES[k] for p in (os.path.join(folder, f["file"]), os.path.join(folder, f["file"]+".part")) if os.path.exists(p)); need = total-there+2*10**8
+    if free < need: raise RuntimeError("Zu wenig Platz: Für die KI-Modelle müssen %s frei sein, auf dem Laufwerk sind es %s.\n(%s)" % (gb(need), gb(free), folder))
+    step = _meter(total, log, progress, "KI-Modelle: ")
+    for k in keys:
+        size = sum(f["size"] for f in mc.MODEL_FILES[k]); got = [0]; on_model(k, 0.0)
+        def arrived(n): got[0] += n; on_model(k, min(1.0, got[0]/size)); step(n)
+        with mc._model_lock(folder, mc.SEP_MODELS[k]["file"], cancel):          # a separation that loads the same model meanwhile waits, and the other way round
+            if mc.model_present(k): arrived(size); continue
+            for f in mc.MODEL_COMMON:
+                if not os.path.exists(os.path.join(folder, f["file"])): _fetch(f, folder, lambda n: None, cancel)
+            for f in mc.MODEL_FILES[k]: _fetch(f, folder, arrived, cancel)
+    progress(1.0)
+
 def install(log=print, progress=None, cancel=None, flavor=None):
     """Downloads and sets up the AI part. log(text) = what is going on, progress(0..1). Can be cancelled; the next call goes on where it stopped."""
     flavor = flavor or choose()[0]; todo = packages()[flavor]; items = [todo["python"]]+todo["wheels"]; total = sum(i["size"] for i in items)
@@ -171,14 +234,7 @@ def install(log=print, progress=None, cancel=None, flavor=None):
         there = sum(os.path.getsize(os.path.join(down, f)) for f in os.listdir(down)); need = total-there+plan_disk(flavor, total)
         free = shutil.disk_usage(mc.AI_DIR).free
         if free < need: raise RuntimeError("Zu wenig Platz: Für die KI-Trennung müssen %s frei sein, auf dem Laufwerk sind es %s.\n(%s)" % (gb(need), gb(free), mc.AI_DIR))
-        st = dict(got=0, t=time.time(), base=None, said=0.0)
-        def step(n):
-            st["got"] += n; now = time.time()
-            if st["base"] is None: st["base"] = (now, st["got"])
-            if now-st["said"] < 0.4 and st["got"] < total: return
-            st["said"] = now; t0, g0 = st["base"]; rate = (st["got"]-g0)/max(now-t0, 1e-3); left = (total-st["got"])/rate if rate > 0 and now-t0 > 3 else None
-            progress(0.88*st["got"]/total)
-            log("Lade %s von %s%s" % (gb(st["got"]), gb(total), "" if left is None else " · noch etwa %d min" % math.ceil(left/60) if left > 75 else " · gleich geladen"))
+        step = _meter(total, log, progress, share=0.88)
         files = [_fetch(i, down, step, cancel) for i in items]
         log("Wird eingerichtet, das dauert ein bis drei Minuten …"); progress(0.89)
         with tarfile.open(files[0]) as tf:
@@ -211,6 +267,11 @@ def install(log=print, progress=None, cancel=None, flavor=None):
         mc.write_json(ready, dict(recipe=AI_RECIPE, flavor=flavor, torch=found[0], gpu=found[1] == "True", version=mc.APP_VERSION)); mc.ai_info(refresh=True)
         shutil.rmtree(down, ignore_errors=True)
     progress(1.0); log("Fertig. Die KI-Trennung ist einsatzbereit."); return flavor
+
+def started():
+    """Was a download stopped halfway? It goes on from there."""
+    try: return not mc.ai_info() and bool(os.listdir(os.path.join(mc.AI_DIR, "download")))
+    except OSError: return False
 
 def plan_disk(flavor, size):
     """Space that the unpacked files need (measured: see plan)."""

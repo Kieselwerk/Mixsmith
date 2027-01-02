@@ -99,6 +99,29 @@ jobs:
           create-dmg --volname "Mixsmith" --background dmg_background.tiff --window-pos 200 120 --window-size 660 400 \
             --icon-size 96 --text-size 13 --icon "Mixsmith.app" 165 205 --hide-extension "Mixsmith.app" --app-drop-link 495 205 \
             --no-internet-enable "Mixsmith-$VER-${{ matrix.name }}.dmg" dist_setup/Mixsmith.app
+      # an older version with the key of the tests is installed, finds the new package in a store on this computer, replaces itself and starts again
+      - name: Update from an older version
+        shell: bash
+        run: |
+          cp audio_core.py "$RUNNER_TEMP/audio_core.neu"; cp update.py "$RUNNER_TEMP/update.neu"
+          KEY="$(python tests/update_package.py --key | tr -d '\r')"
+          sed -i.bak "s/^APP_VERSION = .*/APP_VERSION = \"1.0.0\"/" audio_core.py
+          sed -i.bak "s|^KEY = .*|KEY = base64.b64decode(\"$KEY\")|" update.py
+          grep -n "^APP_VERSION" audio_core.py; grep -n "^KEY" update.py
+          pyinstaller --noconfirm --distpath dist_alt Mixsmith.spec
+          cp "$RUNNER_TEMP/audio_core.neu" audio_core.py; cp "$RUNNER_TEMP/update.neu" update.py; rm -f audio_core.py.bak update.py.bak
+          case "$RUNNER_OS" in
+            Windows)
+              D="$(cygpath -u "$RUNNER_TEMP")/Mixsmith"; cp "$D/Mixsmith.exe" "$D/../neu.exe"; cp dist_alt/Mixsmith/Mixsmith.exe "$D/Mixsmith.exe"
+              python tests/update_package.py "$(cygpath -w "$D/Mixsmith.exe")" "Mixsmith-$VER-Windows-Setup.exe" "$(cygpath -w "$D/../neu.exe")" ;;
+            Linux)
+              cp dist_alt/Mixsmith/Mixsmith Mixsmith.AppDir/usr/bin/Mixsmith; mkdir -p "$RUNNER_TEMP/Anwendungen"
+              ARCH=x86_64 ./appimagetool-x86_64.AppImage --appimage-extract-and-run Mixsmith.AppDir "$RUNNER_TEMP/Anwendungen/Mixsmith.AppImage"
+              python tests/update_package.py "$RUNNER_TEMP/Anwendungen/Mixsmith.AppImage" "Mixsmith-$VER-Linux-x86_64.AppImage" "Mixsmith-$VER-Linux-x86_64.AppImage" ;;
+            macOS)
+              mkdir -p "$RUNNER_TEMP/Programme"; A="$RUNNER_TEMP/Programme/Mixsmith.app"; ditto dist_alt/Mixsmith.app "$A"; codesign --force --deep --sign - "$A"
+              python tests/update_package.py "$A/Contents/MacOS/Mixsmith" "Mixsmith-$VER-${{ matrix.name }}.dmg" dist_setup/Mixsmith.app/Contents/MacOS/Mixsmith ;;
+          esac
       - name: AI part (download and separation with the finished package)
         shell: bash
         run: |

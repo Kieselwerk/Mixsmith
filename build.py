@@ -54,7 +54,7 @@ def setup():
 def msi():
     run([sys.executable, "setup_cx.py", "bdist_msi"])
 
-SOURCE = ["ai_setup.py", "ai_packages.json", "audio_core.py", "mix_core.py", "mixsmith_gui.py", "mixsmith.py", "build.py", "make_logo.py", "setup_cx.py", "setup_inno.iss", "requirements.txt",
+SOURCE = ["update.py", "ai_setup.py", "ai_packages.json", "audio_core.py", "mix_core.py", "mixsmith_gui.py", "mixsmith.py", "build.py", "make_logo.py", "setup_cx.py", "setup_inno.iss", "requirements.txt",
           "README.md", "AGENTS.md", "LICENSE", "LIZENZEN.md", "logo.ico", "logo.png", "logo_1024.png", "profiles", "packaging", "tests", ".github", ".gitattributes", ".gitignore",
           "docs", "tutorial/capture_screens.py", "tutorial/make_tutorial.py", "tutorial/mascot.py", "tutorial/voices/mixi_voice.py", "tutorial/Mixsmith-Tutorial.json"]
 

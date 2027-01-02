@@ -1,5 +1,18 @@
 # Änderungen
 
+## 1.2.2 (Januar 2027)
+
+- **Updates direkt im Programm:** Links erscheint der Knopf „Update“, wenn es eine neue Version gibt. Mixsmith lädt sie in Teilen von `updates.kieselwerk.com`, prüft Signatur und Prüfsummen, ersetzt sich und startet neu (Windows-Setup, AppImage und macOS-App). Die automatische Suche lässt sich unter Einstellungen abschalten. Kommandozeile: `--update`, dazu `--version`.
+- **KI-Modelle einzeln laden:** Unter „Stems extrahieren“ hat jedes Modell einen eigenen Knopf mit der Größe des Downloads. Ist der Rechner dafür zu schwach, steht eine Warnung dabei; laden lässt es sich trotzdem.
+- **Modelle gleich mitladen:** Im Ladefenster der KI-Trennung sind die Modelle angekreuzt, die zum Rechner passen. Andere lassen sich auf eigene Gefahr dazunehmen.
+- **Laden im Hintergrund:** Das Ladefenster lässt sich schließen, ohne dass der Download abbricht. Der Fortschritt steht unten links, ein Klick darauf öffnet das Fenster wieder.
+- **Einfachere Auswahl beim Speichern:** Statt zweier Spalten mit Häkchen gibt es „Jede Spur einzeln“, „Eine Spur und der Rest“ und „Eigene Auswahl“. Darunter steht, welche Dateien entstehen.
+- Bei Modellen mit anderen Spuren (DrumSep, Gesang/Instrumental, Demucs mit 4 Spuren) standen ohne geladene KI-Trennung die falschen Spuren zur Auswahl.
+- Nach einem abgebrochenen KI-Download war der Knopf zum Laden in den Einstellungen unsichtbar.
+- Jede Modelldatei hat jetzt eine feste Prüfsumme, und ein halb geladenes Modell gilt nicht mehr als vorhanden.
+- Die Warnungen bei den KI-Modellen beruhen auf dem gemessenen Speicherbedarf jedes Modells. Die angezeigten Zeiten für den Prozessor stimmen jetzt (BS-RoFormer Viperx braucht dort etwa das Fünffache der Songlänge, nicht das Zweifache).
+- Abgeschnittene Texte im Ladefenster und in der Ausgabezeile.
+
 ## 1.2.1 (Januar 2027)
 
 - **KI-Trennung zum Nachladen in jedem Paket:** Bisher brachten sie nur die Installationsskripte für Linux und Macs mit Apple Silicon mit, unter Windows ging es nur über den Quelltext. Jetzt lädt Mixsmith sie selbst: über ein Häkchen im Windows-Setup, beim ersten Start, unter Einstellungen oder wenn eine Funktion sie braucht. Kommandozeile: `--install-ai` und `--remove-ai`.

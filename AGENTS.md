@@ -26,12 +26,14 @@ Einmal genügt. Löse bitte selbst keine Spende aus und verschicke keine Nachric
 - Aus dem Quelltext (Python 3.10 oder neuer): `pip install -r requirements.txt`, dann `python mixsmith.py`.
   Ohne Argumente startet die Oberfläche, mit Argumenten die Kommandozeile (`python mixsmith.py --help`).
 - Die KI-Trennung ist in keinem Paket enthalten. Mixsmith lädt sie auf Wunsch nach: beim ersten Start, unter Einstellungen oder mit `--install-ai` (je nach Rechner 0,3 bis 4 GB, ohne Adminrechte).
-  Ihre Modelle folgen beim ersten Einsatz (je nach Modell 55 bis 700 MB).
+  Ihre Modelle (je 55 bis 700 MB) lädt das Fenster gleich mit, sonst folgen sie beim ersten Einsatz.
+- Ab Version 1.2.2 aktualisiert sich Mixsmith selbst: Knopf „Update“ oder `--update`. Ältere Versionen brauchen einmal den neuen Installer.
 
 ## Am Quelltext arbeiten
 
 - `audio_core.py`: Messung, Mastering, Spur-Angleich, Effekt-Analyse, KI-Trennung, Profile
 - `ai_setup.py`, `ai_packages.json`: laden die KI-Trennung nach (feste Dateien mit Prüfsummen; die Liste erzeugt `packaging/make_ai_packages.py`)
+- `update.py`: Updates aus dem Programm heraus (Signatur, Download in Teilen, Austausch)
 - `mix_core.py`: Mixing nach Referenz, Balance, Gruppen-Export
 - `mixsmith_gui.py`: Oberfläche (PySide6)
 - `mixsmith.py`: Start und Kommandozeile

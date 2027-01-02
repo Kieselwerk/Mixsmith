@@ -13,7 +13,7 @@
   <a href="https://kieselwerk.itch.io/mixsmith"><img alt="Download auf itch.io" src="https://img.shields.io/badge/Download-itch.io-256C70?style=flat-square"></a>
   <a href="https://www.paypal.com/donate/?business=kay%40kieselwerk.com&no_recurring=0&item_name=Spende+f%C3%BCr+Mixsmith&currency_code=EUR"><img alt="Spenden per PayPal" src="https://img.shields.io/badge/Spenden-PayPal-B5793A?style=flat-square"></a>
   <a href="LICENSE"><img alt="Lizenz GPLv3" src="https://img.shields.io/badge/Lizenz-GPLv3-1F2422?style=flat-square"></a>
-  <img alt="Version 1.2.1" src="https://img.shields.io/badge/Version-1.2.1-A8A196?style=flat-square">
+  <img alt="Version 1.2.2" src="https://img.shields.io/badge/Version-1.2.2-A8A196?style=flat-square">
   <img alt="Windows, Linux, macOS" src="https://img.shields.io/badge/Plattform-Windows%20%C2%B7%20Linux%20%C2%B7%20macOS-A8A196?style=flat-square">
 </p>
 
@@ -27,27 +27,34 @@ Mixsmith misst Referenzsongs Spur für Spur und überträgt Balance, Klang, Dyna
 
 | Bereich | Was er tut |
 |---|---|
-| **Mixing** | Einzelspuren oder einen fertigen Rohmix nach einer Referenz mischen. Mischpult mit Fadern, Panorama, Stumm und Solo, die live während der Vorschau wirken, dazu Kanal-EQ, Kompressor und Hall. Gesang lässt sich in Hauptgesang und Backings einteilen; neben dem Mix entstehen auf Wunsch Spurgruppen: je Rolle allein („nur Gitarre“) oder alles andere („ohne Gitarre“), dazu eigene Gruppen. |
+| **Mixing** | Einzelspuren oder einen fertigen Rohmix nach einer Referenz mischen. Mischpult mit Fadern, Panorama, Stumm und Solo, die live während der Vorschau wirken, dazu Kanal-EQ, Kompressor und Hall. Gesang lässt sich in Hauptgesang und Backings einteilen; neben dem Mix entstehen auf Wunsch weitere Dateien: jede Rolle einzeln, eine Rolle und der Mix ohne sie (z. B. „Gitarre“ und „Ohne Gitarre“) oder eigene Gruppen. |
 | **Mastering** | Fertige Songs an einen Referenzklang angleichen: Restauration, Stem-Balance, Spektrum, Stereobild, Glue, Soft-Clipper, Limiter und Lautheit. Zielvorgaben für Streaming, Apple Music, Club und CD. |
 | **Spur-Angleich** | Eine rohe Instrumentenspur klingt wie das Instrument aus Referenzsongs. |
 | **Stems extrahieren** | Songs per KI in Einzelspuren zerlegen: BS-RoFormer, Demucs, Gesang/Instrumental und DrumSep. Auf Wunsch auch der ganze Song ohne eine Spur, z. B. ohne Gitarre zum Mitspielen, und mehrere Spuren zusammen in einer Datei. |
 | **Tutorial** | Zweieinhalb Minuten Video, in dem das Maskottchen Mixi die wichtigsten Funktionen zeigt. |
 
+### Neu in 1.2.2
+
+- **Updates direkt im Programm:** Gibt es eine neue Version, erscheint links der Knopf „Update“. Mixsmith lädt sie, prüft sie und startet danach neu. Auf 1.2.2 selbst wechselst du noch einmal von Hand, danach geht es über den Knopf. [Mehr dazu](#updates)
+- **KI-Modelle einzeln laden:** Jedes Modell hat seinen eigenen Knopf. Ist der Rechner dafür zu schwach, steht eine Warnung dabei. Beim gemeinsamen Laden ist nur angekreuzt, was zum Rechner passt.
+- **Laden im Hintergrund:** Das Fenster lässt sich schließen, der Fortschritt steht dann unten links.
+- **Einfachere Auswahl beim Speichern:** „Jede Spur einzeln“, „Eine Spur und der Rest“ oder „Eigene Auswahl“. Darunter steht, welche Dateien entstehen, und angeboten werden nur Spuren, die das gewählte Modell liefert.
+
 ### Neu in 1.2.1
 
-- **KI-Trennung auf Wunsch in jedem Paket:** Mixsmith lädt sie selbst herunter und richtet sie ein, auf Windows, Linux und macOS. Beim Windows-Setup genügt ein Häkchen, sonst fragt das Programm beim ersten Start oder wenn eine Funktion sie braucht. Adminrechte, Python oder ffmpeg sind dafür nicht nötig.
+- **KI-Trennung auf Wunsch in jedem Paket:** Mixsmith lädt sie selbst herunter und richtet sie ein, auf Windows, Linux und macOS. Beim Windows-Setup genügt ein Häkchen, sonst fragt das Programm beim ersten Start oder wenn eine Funktion sie braucht.
 - **Auch auf Macs mit Intel-Prozessor** gibt es die KI-Trennung jetzt.
 
 ### Neu in 1.2.0
 
-- **„nur“ und „ohne“ für jede Spur:** zum Beispiel nur die Gitarre oder der ganze Song ohne sie. Das geht im Mix und beim Zerlegen fertiger Songs, auch mit eigenen Gruppen.
+- **Jede Spur allein oder der Song ohne sie:** zum Beispiel nur die Gitarre oder der ganze Song ohne Gitarre. Das geht im Mix und beim Zerlegen fertiger Songs, auch mit eigenen Gruppen.
 - **Genauere Effektanalyse:** Delay, Hall, Chorus, Flanger und Tremolo werden neu gemessen und an echten Spuren mit bekannten Effekten geprüft. Die Zahlen stehen in [docs/TECHNIK.md](https://github.com/Kieselwerk/Mixsmith/blob/main/docs/TECHNIK.md#effektanalyse).
 - **Bessere KI-Trennung** bei Songs mit 48 oder 96 kHz.
 - **Nichts wird ungefragt überschrieben:** Mixsmith fragt, ob es nummerieren, ersetzen oder abbrechen soll.
 - Viele behobene Fehler, alle aufgelistet in [docs/AENDERUNGEN.md](https://github.com/Kieselwerk/Mixsmith/blob/main/docs/AENDERUNGEN.md).
 
 <p align="center">
-  <img src="https://raw.githubusercontent.com/Kieselwerk/Mixsmith/main/docs/screenshots/stems.jpg" alt="Seite Stems extrahieren: für jede Spur lässt sich „nur“ und „ohne“ ankreuzen" width="900">
+  <img src="https://raw.githubusercontent.com/Kieselwerk/Mixsmith/main/docs/screenshots/stems.jpg" alt="Seite Stems extrahieren: Modelle mit eigenem Ladeknopf, darunter die Auswahl, welche Dateien entstehen" width="900">
 </p>
 
 ## So funktioniert es
@@ -67,14 +74,24 @@ Mixsmith ist kostenlos. Wer die Entwicklung unterstützen möchte, kann beim Dow
 
 | Paket | Installieren |
 |---|---|
-| **Windows** (`Mixsmith-1.2.1-Windows-Setup.exe`) | Setup öffnen, Adminrechte sind nicht nötig |
+| **Windows** (`Mixsmith-1.2.2-Windows-Setup.exe`) | Setup öffnen, Adminrechte sind nicht nötig |
 | **macOS** (`…-macOS-AppleSilicon.dmg`, `…-macOS-Intel.dmg`) | öffnen, Mixsmith in „Programme“ ziehen |
 | **Linux** (`…-Linux-x86_64.AppImage`) | ausführbar machen und starten |
-| **Installationsskript für Linux** (`Mixsmith-1.2.1-Linux.tar.gz`) | entpacken, `./install.sh` ausführen (mit `--ki` gleich samt KI), braucht Python 3.10 oder neuer |
-| **Installationsskript für macOS** (`Mixsmith-1.2.1-macOS.zip`) | „Mixsmith installieren.command“ öffnen, braucht Python 3.10 oder neuer (auf Intel-Macs 3.10 bis 3.13) |
-| **Quelltext** (`Mixsmith-1.2.1-Quelltext.zip`) | siehe „Selbst starten und bauen“ |
+| **Installationsskript für Linux** (`Mixsmith-1.2.2-Linux.tar.gz`) | entpacken, `./install.sh` ausführen (mit `--ki` gleich samt KI), braucht Python 3.10 oder neuer |
+| **Installationsskript für macOS** (`Mixsmith-1.2.2-macOS.zip`) | „Mixsmith installieren.command“ öffnen, braucht Python 3.10 oder neuer (auf Intel-Macs 3.10 bis 3.13) |
+| **Quelltext** (`Mixsmith-1.2.2-Quelltext.zip`) | siehe „Selbst starten und bauen“ |
 
 Die KI-Trennung ist in keinem Paket enthalten, damit die Downloads klein bleiben. Mixsmith lädt sie auf Wunsch nach, in jedem Paket gleich.
+
+### Updates
+
+Mixsmith sieht kurz nach dem Start und danach alle vier Stunden nach, ob es eine neue Version gibt. Dann erscheint links der Knopf **Update**: Er zeigt, was neu ist, lädt die neue Version, prüft sie und startet Mixsmith neu. Einstellungen, Profile und die geladene KI-Trennung bleiben erhalten. Von selbst wird nichts installiert.
+
+- Selbst nachsehen: **Einstellungen → Nach Updates suchen**. Dort lässt sich die automatische Suche auch abschalten. In der Kommandozeile installiert `--update` die neueste Version.
+- Abgerufen wird nur eine kleine Datei mit der Versionsnummer von `updates.kieselwerk.com`. Angaben über dich oder deinen Rechner schickt Mixsmith nicht mit.
+- Jedes Update trägt eine eigene Prüfsignatur (Ed25519). Mixsmith installiert nur, was zu dem Schlüssel passt, der im Programm steckt. Mit der Herausgeber-Signatur, nach der Windows und macOS fragen, hat das nichts zu tun.
+- Liegt Mixsmith unter Windows in „Programme“, fragt Windows vor der Installation um Erlaubnis. Auf dem Mac muss Mixsmith im Ordner „Programme“ liegen.
+- Installationsskripte und Quelltext aktualisieren sich nicht selbst, dort führt der Knopf zur Downloadseite.
 
 ### KI-Trennung
 
@@ -84,7 +101,7 @@ Die KI-Trennung ist in keinem Paket enthalten, damit die Downloads klein bleiben
 #### KI-Trennung laden
 
 - **Im Windows-Setup:** das Häkchen „KI-Trennung nach der Installation laden“ gesetzt lassen.
-- **Im Programm:** beim ersten Start „Jetzt laden“ wählen, oder später unter **Einstellungen → KI-Trennung laden**. Wer eine Funktion benutzt, die sie braucht, wird ebenfalls gefragt.
+- **Im Programm:** beim ersten Start „Jetzt laden“ wählen, später unter **Einstellungen → KI-Trennung laden**, bei der Modellauswahl unter „Stems extrahieren“ oder mit einem Klick auf die Anzeige unten links. Ein abgebrochener Download geht dort auch weiter.
 - **In der Kommandozeile:** `--install-ai` lädt sie, `--remove-ai` entfernt sie.
 
 Mixsmith sucht die passende Fassung selbst aus:
@@ -98,27 +115,19 @@ Mixsmith sucht die passende Fassung selbst aus:
 
 Alles landet in einem eigenen Ordner im Benutzerkonto, am System ändert sich nichts. Jede Datei wird mit einer festen Prüfsumme verglichen. Bricht das Laden ab, geht es beim nächsten Mal an derselben Stelle weiter. Unter **Einstellungen → KI-Trennung entfernen** wird der Platz wieder frei; die Deinstallation unter Windows räumt den Ordner mit auf.
 
-Die KI-Modelle (je 55 bis 700 MB) lädt Mixsmith beim ersten Einsatz einmalig aus den Quellen ihrer Autoren. Danach läuft alles offline. Ein Mix-Profil, das auf einem anderen Rechner entstanden ist, funktioniert auch ohne KI: Die Datei in den Profilordner kopieren (Mixing → Mix-Referenz → „…“ → Profilordner öffnen).
+Die KI-Modelle (je 55 bis 700 MB) lädt Mixsmith mit der KI-Trennung, einzeln unter „Stems extrahieren“ oder spätestens beim ersten Einsatz aus den Quellen ihrer Autoren. Danach läuft alles offline. Ein Mix-Profil, das auf einem anderen Rechner entstanden ist, funktioniert auch ohne KI: Die Datei in den Profilordner kopieren (Mixing → Mix-Referenz → „…“ → Profilordner öffnen).
 
 ### Warum warnen Windows und macOS beim ersten Start?
 
 Mixsmith ist noch nicht digital signiert. Windows meldet deshalb „Der Computer wurde durch Windows geschützt“, macOS einen nicht verifizierten Entwickler. Das ist keine Virenmeldung: Der komplette Quelltext liegt hier offen, und die Installer baut GitHub direkt aus diesem Repository.
 
-Für Windows bewerbe ich mich um eine kostenlose Signatur für freie Software (siehe [Code signing policy](#code-signing-policy)). Ob das klappt, entscheidet die SignPath Foundation. Sonst kostet ein Windows-Zertifikat für Open-Source-Software etwa 50 bis 70 € im Jahr. Für macOS führt kein Weg am Apple-Entwicklerkonto für 99 $ im Jahr vorbei. Spenden fließen zuerst in diese Signaturen.
+Ein Windows-Zertifikat für Open-Source-Software kostet etwa 50 bis 70 € im Jahr. Für macOS führt kein Weg am Apple-Entwicklerkonto für 99 $ im Jahr vorbei. Spenden fließen zuerst in diese Signaturen.
 
 Was sich damit ändert: Auf dem Mac öffnet sich eine signierte und von Apple geprüfte App ohne den Umweg über die Systemeinstellungen. Unter Windows steht dann der Name des Herausgebers statt „Unbekannter Herausgeber“ im Dialog. Die SmartScreen-Meldung verschwindet dort nicht sofort, sondern erst, wenn genügend Leute die signierte Datei heruntergeladen haben.
 
 - **Windows:** „Weitere Informationen“ → „Trotzdem ausführen“. Ist unter Windows 11 „Smart App Control“ (Intelligente App-Steuerung) eingeschaltet, blockiert es unbekannte Programme ohne Signatur ganz; diese Auswahl gibt es dort nicht.
 - **macOS 15 und neuer:** Mixsmith (oder das Installationsskript) einmal öffnen, dann Systemeinstellungen → Datenschutz & Sicherheit → „Dennoch öffnen“. Bis macOS 14: Rechtsklick → „Öffnen“.
 - **Linux:** keine Warnung. Das AppImage einmal ausführbar machen.
-
-### Code signing policy
-
-Mixsmith is applying for free code signing for Windows, provided by [SignPath.io](https://about.signpath.io), certificate by [SignPath Foundation](https://signpath.org). Until the application is approved, all downloads are unsigned.
-
-- Committer, reviewer and approver: [Kay Seufferheld](https://github.com/KaySeufferheld)
-- Only installers that GitHub Actions builds from this repository are signed. Every release is approved by hand.
-- Privacy: This program will not transfer any information to other networked systems unless specifically requested by the user or the person installing or operating it. Audio files stay on the computer. The AI separation is downloaded only when the user asks for it (from PyPI, pytorch.org and GitHub), its models on first use from the sources of their authors, see [LIZENZEN.md](LIZENZEN.md).
 
 ### Unterstützen
 
